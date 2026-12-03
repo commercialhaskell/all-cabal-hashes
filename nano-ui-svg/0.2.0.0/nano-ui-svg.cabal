@@ -1,0 +1,123 @@
+cabal-version:      3.4
+name:               nano-ui-svg
+version:            0.2.0.0
+synopsis:           SVG export for nano-ui frames and DrawOp arrays
+description:
+    Renders nano-ui DrawOp sequences (from canvases, custom widgets, paths,
+    and diagrams) into standalone SVG documents or <g> fragments with zero
+    extra dependencies.
+license:            MIT
+license-file:       LICENSE
+author:             goolord
+maintainer:         zacharyachurchill@gmail.com
+homepage:           https://github.com/goolord/nano-ui
+bug-reports:        https://github.com/goolord/nano-ui/issues
+category:           Graphics
+build-type:         Simple
+tested-with:        GHC ==9.10.3 || ==9.14.1
+extra-doc-files:
+    CHANGELOG.md
+    README.md
+data-files:
+    assets/glossary.css
+    assets/glossary.js
+-- The golden documents nano-ui-svg-test compares exported frames with.
+extra-source-files:
+    test/golden/*.svg
+
+source-repository head
+    type:     git
+    location: https://github.com/goolord/nano-ui.git
+    subdir:   packages/nano-ui-svg
+
+flag glossary
+    description: Build the interactive book glossary generator (needs SDL3, diagrams-lib, lucid2, and microaeson).
+    manual: True
+    default: False
+
+common extensions
+    default-language: GHC2024
+    default-extensions:
+        OverloadedStrings
+
+common warnings
+    ghc-options:
+        -Wall
+        -Wextra
+        -Wcompat
+        -Widentities
+        -Wincomplete-record-updates
+        -Wincomplete-uni-patterns
+        -Wmissing-export-lists
+        -Wmissing-home-modules
+        -Wpartial-fields
+        -Wredundant-constraints
+        -Wunused-packages
+
+library
+    import:           extensions
+    import:           warnings
+    exposed-modules:
+        NanoUI.Draw.Svg
+        NanoUI.Draw.FrameSvg
+    other-modules:
+        NanoUI.Draw.Svg.Attr
+    build-depends:
+        base >=4.20 && <4.23,
+        containers >=0.7 && <0.9,
+        nano-ui ^>=0.2,
+        primitive ^>=0.9,
+        text ^>=2.1
+    hs-source-dirs:   lib
+
+test-suite nano-ui-svg-test
+    import:           extensions
+    import:           warnings
+    type:             exitcode-stdio-1.0
+    main-is:          Main.hs
+    if os(windows)
+        ghc-options:  -optl-mconsole
+    build-depends:
+        base >=4.20 && <4.23,
+        bytestring ^>=0.12,
+        nano-ui ^>=0.2,
+        nano-ui-svg,
+        primitive ^>=0.9,
+        text ^>=2.1
+    hs-source-dirs:   test
+
+executable nano-ui-svg-glossary
+    import:           extensions
+    import:           warnings
+    if !flag(glossary)
+        buildable:    False
+    main-is:          Glossary.hs
+    other-modules:    CanvasExamples
+                      ChartExamples
+                      Glossary.BookVisuals
+                      Glossary.Html
+                      Glossary.Render
+                      Glossary.Specimens
+                      LayoutExamples
+                      Paths_nano_ui_svg
+    autogen-modules:  Paths_nano_ui_svg
+    ghc-options:      -threaded -rtsopts "-with-rtsopts=-N1"
+    if os(windows)
+        ghc-options:  -optl-mconsole
+    build-depends:
+        base >=4.20 && <4.23,
+        containers >=0.7 && <0.9,
+        nano-ui ^>=0.2,
+        nano-ui-svg,
+        text ^>=2.1
+    if flag(glossary)
+        build-depends:
+            bytestring ^>=0.12,
+            diagrams-lib >=1.6 && <1.7,
+            directory ^>=1.3,
+            lucid2 ^>=0.0.20260427,
+            microaeson >=0.1 && <0.2,
+            nano-ui-diagrams ^>=0.2,
+            nano-ui-sdl ^>=0.2,
+            nano-ui-ttf ^>=0.2
+    hs-source-dirs:   app
