@@ -1,0 +1,81 @@
+cabal-version:       2.4
+name:                mssql-simple-entra
+version:             0.1.0.0
+synopsis:            Microsoft Entra ID access tokens for mssql-simple
+description:         Managed identity, workload identity, client secret and Azure CLI
+                     credentials for connecting to Azure SQL with mssql-simple.
+category:            Database
+author:              Takamasa Mitsuji
+maintainer:          tkms@mitsuji.org
+license:             BSD-3-Clause
+license-file:        LICENSE
+homepage:            https://github.com/mitsuji/mssql-simple#readme
+extra-doc-files:     README.md
+                     ChangeLog.md
+build-type:          Simple
+tested-with:         GHC == 9.2.8, GHC == 9.4.8, GHC == 9.6.7, GHC == 9.8.4, GHC == 9.10.3, GHC == 9.12.2
+
+library
+  hs-source-dirs:   src
+  default-language: Haskell2010
+  exposed-modules:  Database.MSSQLServer.Entra
+  ghc-options:      -Wall
+  build-depends:    base            >= 4.16 && < 5
+                  , mssql-simple    >= 0.7  && < 0.8
+                  , aeson           >= 2.0  && < 2.3
+                  , bytestring      >= 0.11 && < 0.13
+                  , http-client     >= 0.7  && < 0.8
+                  , http-client-tls >= 0.3.6 && < 0.4
+                  , http-types      >= 0.12 && < 0.13
+                  , process         >= 1.6  && < 1.7
+                  , text            >= 1.2.5 && < 2.2
+                  , time            >= 1.11 && < 1.15
+
+test-suite mssql-simple-entra-test
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Spec.hs
+  default-language: Haskell2010
+  ghc-options:      -threaded
+  build-depends:    base
+                  , mssql-simple-entra
+                  , bytestring
+                  , network
+                  , text
+                  , time
+                  , hspec
+
+-- The check run by the Azure Container Apps test (.github/workflows/azure.yml);
+-- not built unless the flag is set.
+flag check
+  description: Build mssql-simple-entra-check
+  default:     False
+  manual:      True
+
+executable mssql-simple-entra-check
+  if !flag(check)
+    buildable: False
+  hs-source-dirs:   app
+  main-is:          Check.hs
+  default-language: Haskell2010
+  ghc-options:      -threaded
+  build-depends:    base
+                  , mssql-simple
+                  , mssql-simple-entra
+                  , text
+                  , time
+
+-- Runs against a real Azure SQL Database (skipped unless MSSQL_HOST is set).
+-- See .github/workflows/azure-sql.yml and docs/azure-sql-testing.md.
+test-suite mssql-simple-entra-azure
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test-azure
+  main-is:          Main.hs
+  default-language: Haskell2010
+  ghc-options:      -threaded
+  build-depends:    base
+                  , mssql-simple
+                  , mssql-simple-entra
+                  , text
+                  , time
+                  , hspec
