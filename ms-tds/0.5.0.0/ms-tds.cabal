@@ -1,0 +1,105 @@
+cabal-version:       2.4
+name:                ms-tds
+version:             0.5.0.0
+synopsis:            TDS Protocol implemented in Haskell
+description:         Please see the README on GitHub at <https://github.com/mitsuji/ms-tds#readme>
+category:            Database
+homepage:            https://github.com/mitsuji/ms-tds#readme
+bug-reports:         https://github.com/mitsuji/ms-tds/issues
+author:              Takamasa Mitsuji
+maintainer:          tkms@mitsuji.org
+copyright:           2019 Takamasa Mitsuji
+license:             BSD-3-Clause
+license-file:        LICENSE
+build-type:          Simple
+extra-source-files:  test/data/*.pem
+                     test/data/*.key
+extra-doc-files:     README.md
+                     ChangeLog.md
+tested-with:         GHC == 9.2.8
+                   , GHC == 9.4.8
+                   , GHC == 9.6.7
+                   , GHC == 9.8.4
+                   , GHC == 9.10.3
+                   , GHC == 9.12.2
+
+source-repository head
+  type:     git
+  location: https://github.com/mitsuji/ms-tds
+
+-- tls >= 1.7 is built on crypton; older tls is built on cryptonite / x509-store.
+-- cabal chooses automatically. With stack on lts-20 / lts-21 set
+--   flags: { ms-tds: { crypton: false } }
+flag crypton
+  description: Use tls >= 1.7 with crypton-x509-store / crypton-x509-system
+  default:     True
+  manual:      False
+
+common warnings
+  ghc-options: -Wall -Wno-name-shadowing -Wno-unused-do-bind
+
+library
+  import:           warnings
+  hs-source-dirs:   src
+  default-language: Haskell2010
+  exposed-modules:  Database.Tds.Message
+                    Database.Tds.Message.Client
+                    Database.Tds.Message.DataStream
+                    Database.Tds.Message.Header
+                    Database.Tds.Message.Prelogin
+                    Database.Tds.Message.Server
+                    Database.Tds.Primitives.Collation
+                    Database.Tds.Primitives.DateTime
+                    Database.Tds.Primitives.Decimal
+                    Database.Tds.Primitives.Fixed
+                    Database.Tds.Primitives.Float
+                    Database.Tds.Primitives.Money
+                    Database.Tds.Primitives.Null
+                    Database.Tds.Transport
+  build-depends:    base               >= 4.16 && < 5
+                  , array              >= 0.5  && < 0.6
+                  , binary             >= 0.8.8 && < 0.9
+                  , bytestring         >= 0.11 && < 0.13
+                  , data-default-class >= 0.1  && < 0.3
+                  , mtl                >= 2.2  && < 2.4
+                  , network            >= 3.1  && < 3.3
+                  , template-haskell   >= 2.18 && < 2.24
+                  , text               >= 1.2.5 && < 2.2
+                  , time               >= 1.11 && < 1.15
+                  , uuid-types         >= 1.0.5 && < 1.1
+  if flag(crypton)
+    build-depends:  tls                 >= 1.7 && < 2.2
+                  , crypton-x509-store  >= 1.6 && < 1.7
+                  , crypton-x509-system >= 1.6 && < 1.7
+  else
+    build-depends:  tls                 >= 1.5 && < 1.7
+                  , x509-store          >= 1.6 && < 1.7
+                  , x509-system         >= 1.6 && < 1.7
+
+test-suite ms-tds-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Spec.hs
+  default-language: Haskell2010
+  other-modules:    PrimitivesSpec
+                    DataStreamSpec
+                    ClientSpec
+                    TokenSpec
+                    Tds74Spec
+                    MessageSpec
+                    TransportSpec
+                    TlsSpec
+  build-depends:    base
+                  , ms-tds
+                  , binary
+                  , bytestring
+                  , text
+                  , time
+                  , uuid-types
+                  , network
+                  , tls
+                  , data-default-class
+                  , hspec       >= 2.7  && < 2.12
+                  , QuickCheck  >= 2.14 && < 2.16
+  ghc-options:      -threaded -rtsopts -with-rtsopts=-N
