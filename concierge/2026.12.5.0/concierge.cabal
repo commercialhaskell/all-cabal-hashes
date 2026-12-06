@@ -1,0 +1,181 @@
+cabal-version: 3.0
+name: concierge
+version: 2026.12.5.0
+synopsis: A screen locker for Wayland
+description:
+  A <https://tools.suckless.org/slock/ slock>-style screen locker for
+  <https://wayland.freedesktop.org/ Wayland> compositors that support
+  <https://wayland.app/protocols/ext-session-lock-v1 ext-session-lock-v1>,
+  driven by <https://www.frprhine.org/ rhine>.
+
+license: EUPL-1.2
+license-file: LICENCE
+author: Marc Jakobi
+maintainer: Marc Jakobi <marc@jakobi.dev>
+homepage: https://river-rhine.mrcjkb.dev
+bug-reports: https://tangled.org/mrcjkb.tngl.sh/river-rhine/issues
+category: Graphics
+tested-with: ghc ==9.10.3
+x-release-policy: calver
+build-type: Simple
+extra-doc-files:
+  CHANGELOG.md
+  README.md
+
+flag no-build-tool-depends
+  default: False
+  manual: True
+  description:
+    Ignore the build-tool-depends stanza, and trust user-provided tools on the
+    PATH. Intended for use in a nix devShell.
+
+common common
+  default-language: GHC2021
+  ghc-options:
+    -Weverything
+    -Wno-all-missed-specialisations
+    -Wno-missed-specialisations
+    -Wno-missing-export-lists
+    -Wno-missing-import-lists
+    -Wno-missing-kind-signatures
+    -Wno-missing-role-annotations
+    -Wno-missing-safe-haskell-mode
+    -Wno-unsafe
+
+  default-extensions:
+    ApplicativeDo
+    BlockArguments
+    ConstraintKinds
+    DataKinds
+    DefaultSignatures
+    DeriveAnyClass
+    DeriveGeneric
+    DerivingStrategies
+    DerivingVia
+    ExplicitNamespaces
+    FlexibleContexts
+    FlexibleInstances
+    GeneralisedNewtypeDeriving
+    ImportQualifiedPost
+    InstanceSigs
+    LambdaCase
+    MultiParamTypeClasses
+    NamedFieldPuns
+    NoImplicitPrelude
+    NumericUnderscores
+    OverloadedLabels
+    OverloadedRecordDot
+    OverloadedStrings
+    RecordWildCards
+    RecursiveDo
+    ScopedTypeVariables
+    TupleSections
+    TypeApplications
+    TypeFamilies
+    TypeOperators
+    ViewPatterns
+
+library
+  import: common
+  hs-source-dirs: src
+  exposed-modules:
+    Concierge
+    Concierge.Config
+    Concierge.Config.FailureDelay.Backoff
+    Concierge.Internal.Command
+    Concierge.Internal.Dispatch
+    Concierge.Internal.Event
+    Concierge.Internal.Execute
+    Concierge.Internal.Key
+    Concierge.Internal.Key.Press
+    Concierge.Internal.Network
+    Concierge.Internal.Pam.Interpreter
+    Concierge.Internal.Password
+    Concierge.Internal.Status
+    Concierge.Internal.Visual
+    Concierge.Pam
+    Concierge.Pam.Result
+
+  c-sources: cbits/pam.c
+  include-dirs: cbits
+  pkgconfig-depends: pam
+  build-depends:
+    base >=4.16 && <5,
+    bytestring >=0.11 && <0.13,
+    colour >=2.3 && <2.4,
+    data-default >=0.8 && <0.9,
+    dhall >=1.42 && <1.43,
+    directory >=1.3 && <1.4,
+    effectful >=2.6 && <2.7,
+    effectful-wayland >=0.1 && <0.2,
+    filepath >=1.5 && <1.6,
+    monad-time-effectful >=1.0 && <1.1,
+    rhine >=1.5 && <1.6,
+    text >=2.0 && <2.2,
+    time >=1.9 && <1.15,
+    unix >=2.7 && <2.9,
+
+executable concierge
+  import: common
+  hs-source-dirs: app
+  main-is: Main.hs
+  other-modules: Paths_concierge
+  autogen-modules: Paths_concierge
+  ghc-options: -threaded
+  build-depends:
+    base >=4.16 && <5,
+    concierge,
+    data-default >=0.8 && <0.9,
+    effectful >=2.6 && <2.7,
+    effectful-wayland >=0.1 && <0.2,
+    monad-time-effectful >=1.0 && <1.1,
+    optparse-applicative >=0.17 && <0.19,
+    text >=2.0 && <2.2,
+
+test-suite concierge-test
+  import: common
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is: Main.hs
+  other-modules:
+    ConfigSpec
+    ExecutorSpec
+    FailureDelaySpec
+    NetworkSpec
+    PamMock
+    PasswordSpec
+    VisualSpec
+
+  if !flag(no-build-tool-depends)
+    build-tool-depends:
+      tasty-discover:tasty-discover
+  build-depends:
+    QuickCheck >=2.14 && <2.17,
+    automaton >=1.5 && <1.6,
+    base >=4.16 && <5,
+    bytestring >=0.11 && <0.13,
+    colour >=2.3 && <2.4,
+    concierge,
+    data-default >=0.8 && <0.9,
+    dhall >=1.42 && <1.43,
+    effectful >=2.6 && <2.7,
+    effectful-wayland >=0.1 && <0.2,
+    rhine >=1.5 && <1.6,
+    stm >=2.5 && <2.6,
+    tasty >=1.5 && <1.6,
+    tasty-hunit >=0.10 && <0.11,
+    tasty-quickcheck >=0.11 && <0.12,
+    text >=2.0 && <2.2,
+    time >=1.9 && <1.15,
+    transformers >=0.6 && <0.7,
+
+source-repository head
+  type: git
+  location: https://tangled.org/mrcjkb.tngl.sh/river-rhine
+  subdir: projects/concierge
+
+source-repository this
+  type: git
+  location: https://tangled.org/mrcjkb.tngl.sh/river-rhine
+  subdir: projects/concierge
+  tag: concierge-2026.12.5.0

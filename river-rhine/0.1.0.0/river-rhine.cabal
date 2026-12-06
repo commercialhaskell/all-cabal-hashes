@@ -1,0 +1,294 @@
+cabal-version: 3.0
+name: river-rhine
+version: 0.1.0.0
+synopsis: Tiling window manager for the river Wayland compositor, built with rhine
+description:
+  river-rhine implements the river-window-management-v1 protocol and provides
+  the window management policy for the
+  <https://codeberg.org/river/river river> Wayland compositor.
+
+  Its architecture is built on
+  <https://hackage.haskell.org/package/effectful effectful> and
+  <https://www.frprhine.org/ rhine>.
+
+license: EUPL-1.2
+license-file: LICENCE
+author: Marc Jakobi
+maintainer: Marc Jakobi <marc@jakobi.dev>
+homepage: https://river-rhine.mrcjkb.dev
+bug-reports: https://tangled.org/mrcjkb.tngl.sh/river-rhine/issues
+category: Graphics
+tested-with: ghc ==9.10.3
+x-release-policy: pvp
+build-type: Simple
+extra-doc-files:
+  CHANGELOG.md
+  README.md
+
+flag no-build-tool-depends
+  default: False
+  manual: True
+  description:
+    Ignore the build-tool-depends stanza, and trust user-provided tools on the
+    PATH. Intended for use in a nix devShell.
+
+flag recompile
+  default: False
+  manual: True
+  description:
+    Enable runtime recompilation of the configuration file. Adds the recompile
+    binding and the --recompile option.
+
+common common
+  default-language: GHC2021
+  ghc-options:
+    -Weverything
+    -Wno-all-missed-specialisations
+    -Wno-missing-export-lists
+    -Wno-missing-import-lists
+    -Wno-missing-kind-signatures
+    -Wno-missing-role-annotations
+    -Wno-missing-safe-haskell-mode
+    -Wno-unsafe
+
+  default-extensions:
+    ApplicativeDo
+    BlockArguments
+    ConstraintKinds
+    DataKinds
+    DefaultSignatures
+    DeriveAnyClass
+    DeriveGeneric
+    DerivingStrategies
+    DerivingVia
+    ExplicitNamespaces
+    FlexibleContexts
+    FlexibleInstances
+    GeneralisedNewtypeDeriving
+    ImportQualifiedPost
+    InstanceSigs
+    LambdaCase
+    MultiParamTypeClasses
+    NamedFieldPuns
+    NoImplicitPrelude
+    NumericUnderscores
+    OverloadedLabels
+    OverloadedRecordDot
+    OverloadedStrings
+    RecordWildCards
+    RecursiveDo
+    ScopedTypeVariables
+    TupleSections
+    TypeApplications
+    TypeFamilies
+    TypeOperators
+    ViewPatterns
+
+library
+  import: common
+  hs-source-dirs: src
+  exposed-modules:
+    River.Rhine.App
+    River.Rhine.Appearance.Border
+    River.Rhine.Appearance.Border.Policy
+    River.Rhine.Appearance.Colour
+    River.Rhine.Box
+    River.Rhine.Config
+    River.Rhine.Control
+    River.Rhine.Control.Command
+    River.Rhine.Control.Queue
+    River.Rhine.Dispatch
+    River.Rhine.Gaps
+    River.Rhine.Help
+    River.Rhine.Internal.Log
+    River.Rhine.Internal.Policy.Apply
+    River.Rhine.Internal.Policy.Drag
+    River.Rhine.Internal.Policy.Drag.Mode
+    River.Rhine.Internal.Policy.Float
+    River.Rhine.Internal.Policy.Focus
+    River.Rhine.Internal.Policy.Geometry
+    River.Rhine.Internal.Policy.Layout
+    River.Rhine.Internal.Policy.Observe
+    River.Rhine.Internal.Policy.Output
+    River.Rhine.Internal.Policy.Output.State
+    River.Rhine.Internal.Policy.State
+    River.Rhine.Internal.Status
+    River.Rhine.Keybinding
+    River.Rhine.Keybinding.Binding
+    River.Rhine.Keybinding.Button
+    River.Rhine.Keybinding.Combo
+    River.Rhine.Keybinding.Key
+    River.Rhine.Keybinding.Keyboard
+    River.Rhine.Keybinding.Modifier
+    River.Rhine.Keybinding.Pointer
+    River.Rhine.Keybinding.Repeat
+    River.Rhine.Layout
+    River.Rhine.Layout.Core
+    River.Rhine.Layout.Full
+    River.Rhine.Layout.Scroll
+    River.Rhine.Layout.Stack
+    River.Rhine.Layout.Tall
+    River.Rhine.Layout.ThreeColMid
+    River.Rhine.Layout.Transform
+    River.Rhine.Libinput
+    River.Rhine.Network
+    River.Rhine.Policy
+    River.Rhine.Policy.Command
+    River.Rhine.Policy.Float.Rule
+    River.Rhine.Policy.Inputs
+    River.Rhine.Policy.Layer.Focus
+    River.Rhine.Policy.Observation
+    River.Rhine.Policy.Output.View
+    River.Rhine.Policy.Placement
+    River.Rhine.Policy.State
+    River.Rhine.Restore
+    River.Rhine.Screen
+    River.Rhine.Seat
+    River.Rhine.Status
+    River.Rhine.Status.Output.Report
+    River.Rhine.Status.Seat
+    River.Rhine.Tag
+    River.Rhine.Wm
+    River.Rhine.Wm.Command
+
+  build-depends:
+    aeson >=2.2 && <2.3,
+    base >=4.16 && <5,
+    bytestring >=0.11 && <0.13,
+    colour >=2.3.7 && <2.4,
+    containers >=0.6 && <0.8,
+    data-default >=0.8 && <0.9,
+    effectful >=2.6 && <2.7,
+    effectful-river >=0.1 && <0.2,
+    filepath >=1.4 && <1.6,
+    monad-time-effectful >=1.0 && <1.1,
+    network-effectful >=0.2 && <0.3,
+    otel-effectful >=1.0 && <1.1,
+    process >=1.6 && <1.7,
+    rhine >=1.5 && <1.6,
+    river-bindings >=0.1 && <0.2,
+    stm >=2.5 && <2.6,
+    text >=2.1 && <2.2,
+    time >=1.12 && <1.13,
+    wayland-client >=0.1 && <0.2,
+
+  if flag(recompile)
+    exposed-modules:
+      River.Rhine.Recompile
+      River.Rhine.Recompile.Config
+
+    build-depends:
+      unix >=2.7 && <2.9
+
+executable river-rhine
+  import: common
+  hs-source-dirs: app
+  main-is: Main.hs
+  ghc-options:
+    -threaded
+    -rtsopts
+    -with-rtsopts=-V0
+
+  build-depends:
+    base >=4.16 && <5,
+    data-default >=0.8 && <0.9,
+    optparse-applicative >=0.17 && <0.19,
+    river-rhine,
+    text >=2.1 && <2.2,
+
+  if flag(recompile)
+    build-depends:
+      directory >=1.3 && <1.4
+
+    cpp-options: -DRIVER_RHINE_RECOMPILE
+
+test-suite river-rhine-policy-test
+  import: common
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is: Main.hs
+  ghc-options: -Wno-prepositive-qualified-module
+  other-modules:
+    ArrangeSpec
+    BorderSpec
+    BoxSpec
+    ControlSpec
+    FullSpec
+    Generators
+    HelpSpec
+    KeybindingSpec
+    LayoutSpec
+    LayoutTest
+    LibinputSpec
+    LockstepSpec
+    MagnifierSpec
+    Model
+    Network.Event
+    NetworkSpec
+    PolicySpec
+    RepeatSpec
+    ScrollSpec
+    StatusSpec
+    ThreeColMidSpec
+    TransformSpec
+
+  if !flag(no-build-tool-depends)
+    build-tool-depends:
+      tasty-discover:tasty-discover
+  build-depends:
+    QuickCheck >=2.14 && <2.17,
+    automaton >=1.5 && <1.6,
+    base >=4.16 && <5,
+    containers >=0.6 && <0.8,
+    data-default >=0.8 && <0.9,
+    effectful >=2.6 && <2.7,
+    effectful-river >=0.1 && <0.2,
+    monad-time-effectful >=1.0 && <1.1,
+    network-effectful >=0.2 && <0.3,
+    otel-effectful >=1.0 && <1.1,
+    rhine >=1.5 && <1.6,
+    river-bindings >=0.1 && <0.2,
+    river-rhine,
+    stm >=2.5 && <2.6,
+    tasty >=1.5 && <1.6,
+    tasty-hunit >=0.10 && <0.11,
+    tasty-quickcheck >=0.11 && <0.12,
+    temporary >=1.3 && <1.4,
+    text >=2.1 && <2.2,
+    time >=1.12 && <1.13,
+    transformers >=0.6 && <0.7,
+
+test-suite river-rhine-recompile-test
+  import: common
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test/recompile
+  main-is: Main.hs
+  other-modules:
+    RecompileSpec
+
+  if !flag(recompile)
+    buildable: False
+
+  if !flag(no-build-tool-depends)
+    build-tool-depends:
+      tasty-discover:tasty-discover
+  build-depends:
+    base >=4.16 && <5,
+    data-default >=0.8 && <0.9,
+    directory >=1.3 && <1.4,
+    filepath >=1.4 && <1.6,
+    river-rhine,
+    tasty >=1.5 && <1.6,
+    tasty-hunit >=0.10 && <0.11,
+    temporary >=1.3 && <1.4,
+
+source-repository head
+  type: git
+  location: https://tangled.org/mrcjkb.tngl.sh/river-rhine
+  subdir: projects/river-rhine
+
+source-repository this
+  type: git
+  location: https://tangled.org/mrcjkb.tngl.sh/river-rhine
+  subdir: projects/river-rhine
+  tag: river-rhine-0.1.0.0
