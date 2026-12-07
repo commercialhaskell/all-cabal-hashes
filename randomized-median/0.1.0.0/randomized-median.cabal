@@ -1,0 +1,114 @@
+cabal-version:   3.0
+name:            randomized-median
+version:         0.1.0.0
+synopsis:        Linear-time randomized median algorithm
+description:
+  A fast, pure Haskell implementation of the randomized linear-time median
+  algorithm (Algorithm 3.1) from Michael Mitzenmacher and Eli Upfal's
+  /Probability and Computing/.
+
+  Given a vector of @n@ elements from a totally ordered type, a single
+  randomized attempt samples @ceil(n^(3\/4))@ elements with replacement,
+  brackets the median between two sample order statistics, and resolves the
+  exact median in a single read-only linear pass using @O(n^(3\/4))@ auxiliary
+  space—never returning an incorrect value. Both single-attempt and Las Vegas
+  (automatic retry) variants are provided, along with exact deterministic
+  reference medians and list convenience wrappers.
+
+license:         MIT
+license-file:    LICENSE
+author:          Jose Storopoli
+maintainer:      jose@storopoli.com
+copyright:       2025 Jose Storopoli
+homepage:        https://github.com/storopoli/randomized-median
+bug-reports:     https://github.com/storopoli/randomized-median/issues
+category:        Algorithms, Statistics
+build-type:      Simple
+tested-with:     GHC ==9.10.3 || ==9.12.4 || ==9.14.1
+extra-doc-files:
+  CHANGELOG.md
+  README.md
+
+source-repository head
+  type:     git
+  location: https://github.com/storopoli/randomized-median.git
+
+flag llvm
+  description: Use GHC's LLVM backend.
+  default:     False
+  manual:      True
+
+common llvm
+  if flag(llvm)
+    ghc-options: -fllvm -O2
+
+common warnings
+  ghc-options:
+    -Wall -Wcompat -Widentities -Wincomplete-record-updates
+    -Wincomplete-uni-patterns -Wmissing-export-lists
+    -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+
+library internal
+  import:           llvm, warnings
+  visibility:       private
+  default-language: Haskell2010
+  hs-source-dirs:   internal
+  exposed-modules:  Statistics.Median.Randomized.Internal.Select
+  build-depends:
+    , base       >=4.20   && <5
+    , primitive  >=0.9    && <0.10
+    , vector     >=0.13.1 && <0.14
+
+library
+  import:           llvm, warnings
+  default-language: Haskell2010
+  hs-source-dirs:   lib
+  exposed-modules:  Statistics.Median.Randomized
+  build-depends:
+    , base                        >=4.20   && <5
+    , primitive                   >=0.9    && <0.10
+    , random                      >=1.2.1  && <1.4
+    , randomized-median:internal
+    , vector                      >=0.13.1 && <0.14
+
+test-suite randomized-median-tests
+  import:           llvm, warnings
+  type:             exitcode-stdio-1.0
+  default-language: Haskell2010
+  hs-source-dirs:   test
+  main-is:          Main.hs
+  other-modules:
+    Example
+    Properties
+    Select
+    Unit
+
+  ghc-options:      -threaded -rtsopts -with-rtsopts=-N
+  build-depends:
+    , base                        >=4.20   && <5
+    , primitive                   >=0.9    && <0.10
+    , QuickCheck                  >=2.14.3 && <2.20
+    , random                      >=1.2.1  && <1.4
+    , randomized-median
+    , randomized-median:internal
+    , tasty                       >=1.5    && <1.6
+    , tasty-hunit                 >=0.10.1 && <0.11
+    , tasty-quickcheck            >=0.10.3 && <0.12
+    , vector                      >=0.13.1 && <0.14
+
+benchmark randomized-median-bench
+  import:           llvm, warnings
+  type:             exitcode-stdio-1.0
+  default-language: Haskell2010
+  hs-source-dirs:   bench
+  main-is:          Main.hs
+  ghc-options:      -rtsopts -O2
+  build-depends:
+    , base                        >=4.20   && <5
+    , criterion                   >=1.5    && <1.7
+    , primitive                   >=0.9    && <0.10
+    , random                      >=1.2.1  && <1.4
+    , randomized-median
+    , randomized-median:internal
+    , vector                      >=0.13.1 && <0.14
+    , vector-algorithms           >=0.9    && <0.10
