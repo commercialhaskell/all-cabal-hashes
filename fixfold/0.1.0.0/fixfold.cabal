@@ -1,0 +1,69 @@
+cabal-version: 3.0
+name:          fixfold
+version:       0.1.0.0
+synopsis:      Compile ONNX models to bit-exact fixed-point hardware (Clash) and C
+description:
+  fixfold reads a float ONNX neural network, quantizes it to fixed point (Q8.8
+  by default) and compiles that one integer model to two targets: a Clash
+  streaming pipeline (one folded block per operator, then VHDL/Verilog) and a
+  dependency-free C11 file. Both compute exactly the same integers as the
+  generator's own reference model.
+  .
+  The hardware blocks are in the package fixfold-blocks. A research project for
+  small networks (MLPs, small CNNs); see the README for scope and limits.
+category:      Hardware, Compiler, Machine Learning
+homepage:      https://github.com/OleRoel/fixfold
+bug-reports:   https://github.com/OleRoel/fixfold/issues
+-- Apache-2.0 with the fixfold Output Exception (LICENSE-EXCEPTION): generated
+-- networks and the hardware built from them may be used under any terms.
+license:       Apache-2.0
+license-files: LICENSE, LICENSE-EXCEPTION, NOTICE
+copyright:     2026 Ole Roel
+author:        Ole Roel
+maintainer:    Ole Roel (https://github.com/OleRoel/fixfold/issues)
+build-type:    Simple
+tested-with:   GHC == 9.10.3
+extra-doc-files: README.md, CHANGELOG.md
+-- the C target's hand-written operators, embedded by Gen.C (Template Haskell)
+extra-source-files: c/fixfold_ops.h
+
+source-repository head
+  type:     git
+  location: https://github.com/OleRoel/fixfold.git
+
+common warnings
+  ghc-options: -Wall
+
+-- ONNX decoding and (later) the graph -> Clash code generator. No Clash
+-- dependency: the generator writes Clash source as text.
+library
+  import:           warnings
+  hs-source-dirs:   src
+  exposed-modules:  Onnx.Proto
+                    Onnx.Model
+                    Onnx.Chain
+                    Gen.Quant
+                    Gen.Golden
+                    Gen.Qnet
+                    Gen.Clash
+                    Gen.C
+  default-language: GHC2021
+  build-depends:
+      base       >= 4.20 && < 5
+    , bytestring >= 0.11 && < 0.13
+    , containers >= 0.6  && < 0.8
+    , template-haskell >= 2.19 && < 2.23
+    , vector     >= 0.13 && < 0.14
+
+executable fixfold
+  import:           warnings
+  main-is:          Main.hs
+  hs-source-dirs:   app
+  default-language: GHC2021
+  build-depends:
+      base
+    , containers
+    , directory  >= 1.3 && < 1.4
+    , filepath   >= 1.4 && < 1.6
+    , fixfold
+    , process    >= 1.6 && < 1.7
