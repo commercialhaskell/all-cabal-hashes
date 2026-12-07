@@ -1,0 +1,98 @@
+cabal-version: 3.0
+name:          fixfold-blocks
+version:       0.1.1.0
+synopsis:      Hand-written Clash blocks that fixfold's generated top levels wire together
+description:
+  The Clash library of fixfold: valid/ready streams with register slices, a
+  folded dense layer, CNN image streams (padding, sliding windows, max pool),
+  activations (ReLU, LeakyReLU, Sigmoid/Tanh tables), weight ROMs and an
+  Avalon-MM wrapper. fixfold generates a small top level that wires these blocks
+  together in graph order. The blocks run as plain Haskell too, bit-exact with
+  fixfold's reference model.
+category:      Hardware, Machine Learning
+homepage:      https://github.com/OleRoel/fixfold
+bug-reports:   https://github.com/OleRoel/fixfold/issues
+-- Apache-2.0 with the fixfold Output Exception (LICENSE-EXCEPTION): generated
+-- networks and the hardware built from them may be used under any terms.
+license:       Apache-2.0
+license-files: LICENSE, LICENSE-EXCEPTION, NOTICE
+copyright:     2026 Ole Roel
+author:        Ole Roel
+maintainer:    Ole Roel (https://github.com/OleRoel/fixfold/issues)
+build-type:    Simple
+tested-with:   GHC == 9.10.3
+extra-doc-files: README.md, CHANGELOG.md
+
+source-repository head
+  type:     git
+  location: https://github.com/OleRoel/fixfold.git
+  subdir:   clash
+
+-- The executable clash below is a development tool of this repository (the
+-- Makefile's HDL generation); cabal.project switches it on. Off by default, so
+-- installing the package does not install a second `clash` next to clash-ghc's.
+flag dev
+  description: Build the repository's own clash executable (development only)
+  default:     False
+  manual:      True
+
+-- The dependencies (and their bounds) of every component, written once.
+common deps
+  build-depends:
+      base                      >= 4.20 && < 5
+    , clash-prelude             >= 1.10 && < 1.11
+    , ghc-typelits-extra        >= 0.5  && < 0.6
+    , ghc-typelits-knownnat     >= 0.8  && < 0.9
+    , ghc-typelits-natnormalise >= 0.9  && < 0.10
+    , filepath                  >= 1.4  && < 1.6
+    , template-haskell          >= 2.19 && < 2.23
+
+-- The extension set Clash itself enables by default, plus the type-level
+-- arithmetic plugins every module with Vec sizes needs.
+common clash
+  import:          deps
+  default-language: Haskell2010
+  default-extensions:
+    BinaryLiterals ConstraintKinds DataKinds DeriveAnyClass DeriveGeneric
+    DeriveLift FlexibleContexts KindSignatures NoStarIsType ScopedTypeVariables
+    TemplateHaskell TupleSections TypeApplications TypeFamilies TypeOperators
+  ghc-options:
+    -Wall
+    -fplugin GHC.TypeLits.Normalise
+    -fplugin GHC.TypeLits.KnownNat.Solver
+    -fplugin GHC.TypeLits.Extra.Solver
+
+library
+  import:          clash
+  hs-source-dirs:  src
+  exposed-modules: Blocks.Domain
+                   Blocks.Stream
+                   Blocks.Fixed
+                   Blocks.Act
+                   Blocks.Rom
+                   Blocks.Dense
+                   Blocks.Window
+                   Blocks.Avalon
+                   Blocks.Sim
+                   Blocks.Measure
+  build-depends:   array >= 0.5 && < 0.6
+
+-- Simulation tests of the blocks (plain Haskell, no HDL).
+test-suite blocks-test
+  import:         clash
+  type:           exitcode-stdio-1.0
+  main-is:        Main.hs
+  hs-source-dirs: tests
+  build-depends:  fixfold-blocks
+
+-- The Clash compiler (same as the clash binary from clash-ghc), built here so
+-- that `cabal exec` exposes exactly the packages the blocks need:
+--   cabal exec -- $(cabal list-bin clash) --vhdl -isrc examples/PassThrough.hs
+executable clash
+  import:           deps
+  if !flag(dev)
+    buildable: False
+  main-is:          Clash.hs
+  hs-source-dirs:   app
+  default-language: Haskell2010
+  build-depends:    clash-ghc >= 1.10 && < 1.11
