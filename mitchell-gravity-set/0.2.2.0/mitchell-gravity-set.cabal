@@ -1,0 +1,112 @@
+cabal-version:      3.0
+name:               mitchell-gravity-set
+version:            0.2.2.0
+synopsis:           The Mitchell Gravity Set, a 3D fractal from Newtonian gravity
+description:
+  Computes and interactively explores the Mitchell Gravity Set. Particles
+  released at rest among a few stars (arranged on the Platonic solids, or
+  placed by hand, with negative masses allowed) move under Newtonian
+  gravity, one Euler step at a time; how long each takes to escape, and
+  which star it passes closest to, form a fractal field over 3D space.
+
+  The library (the MGS modules) is the pure compute core: vectors, gravity, the
+  Euler step, fractional escape times, closest-star basins, the field
+  grid with Gaussian smoothing, and iso-surfaces by marching tetrahedra.
+
+  The @mgs@ executable is an interactive explorer built on h-raylib: a
+  config window with a live 3D view of the stars and moving point masses,
+  and a second window drawing the set itself as a glowing volume or
+  nested surfaces, computed on the GPU, recomputed live as you change
+  the stars. It needs OpenGL 3.3 and X11 (or XWayland), and runs on
+  Linux.
+
+  See the README on GitHub for pictures and a full guide:
+  <https://github.com/flajann2/mitchell-gravity-set-hs#readme>
+homepage:           https://github.com/flajann2/mitchell-gravity-set-hs#readme
+bug-reports:        https://github.com/flajann2/mitchell-gravity-set-hs/issues
+license:            MIT
+license-file:       LICENSE
+author:             Fred Mitchell
+maintainer:         fred.mitchell@atomlogik.de
+copyright:          2020-2026 Fred Mitchell
+category:           Graphics, Math
+build-type:         Simple
+extra-doc-files:
+  README.org
+  ChangeLog.org
+  CHANGELOG.md
+tested-with:        GHC == 9.14.1
+
+source-repository head
+  type:     git
+  location: https://github.com/flajann2/mitchell-gravity-set-hs
+
+common shared
+  default-language: GHC2021
+  -- -fno-omit-yields: long pure loops (field, voxels) can be paused
+  -- promptly for GC and thread switches, so the drawing thread isn't
+  -- starved while they run
+  ghc-options:      -Wall -O2 -fno-omit-yields
+
+library
+  import:          shared
+  hs-source-dirs:  src
+  exposed-modules:
+    MGS.Arrangements
+    MGS.Config
+    MGS.Field
+    MGS.March
+    MGS.Physics
+    MGS.Rotation
+    MGS.Simulation
+    MGS.Slice
+    MGS.State
+    MGS.Surface
+    MGS.Vec
+  build-depends:
+    , aeson      >=2.1  && <2.3
+    , base       >=4.17 && <5
+    , bytestring >=0.11 && <0.13
+    , deepseq    >=1.4  && <1.6
+    , parallel   >=3.2  && <3.4
+    , text       >=2.0  && <2.2
+    , vector     >=0.13 && <0.14
+    , yaml       >=0.11.8 && <0.12
+
+executable mgs
+  import:         shared
+  hs-source-dirs: app
+  main-is:        Main.hs
+  other-modules:
+    Gfx
+    GpuField
+    Palette
+    SliceView
+    SurfaceView
+  ghc-options:    -threaded -fno-omit-yields -rtsopts "-with-rtsopts=-N -A16m -F1.25 -C0.005 -I0"
+  build-depends:
+    , base                  >=4.17  && <5
+    , deepseq               >=1.4   && <1.6
+    , directory             >=1.3   && <1.4
+    , filepath              >=1.4   && <1.6
+    , h-raylib              >=5.5.3 && <5.6
+    , mitchell-gravity-set
+    , parallel              >=3.2   && <3.4
+    , process               >=1.6   && <1.7
+    , time                  >=1.9   && <1.16
+    , unix                  >=2.7   && <2.9
+    , vector                >=0.13  && <0.14
+
+test-suite spec
+  import:         shared
+  type:           exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is:        Spec.hs
+  ghc-options:    -threaded -rtsopts "-with-rtsopts=-N"
+  build-depends:
+    , base                  >=4.17 && <5
+    , bytestring            >=0.11 && <0.13
+    , hspec                 >=2.10 && <2.12
+    , mitchell-gravity-set
+    , QuickCheck            >=2.14 && <2.16
+    , vector                >=0.13 && <0.14
