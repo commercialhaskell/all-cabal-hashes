@@ -1,0 +1,315 @@
+cabal-version:      3.0
+name:               tadka
+version:            3.0.0.0
+synopsis:           Structured error diagnostics & source-span reporting 
+ like Rust's miette
+description:
+  Tadka is a Haskell library for structured error diagnostics and source-span
+  reporting. It turns ordinary error values into diagnostic reports with
+  source locations, labeled spans, error codes, severity, help text,
+  documentation URLs, related diagnostics, and underlying causes. It provides
+  graphical terminal, accessible prose, and JSON renderers, with support for
+  diagnostics spanning multiple source files. Tadka also provides integrations
+  for GHC SrcSpan, Megaparsec, and Attoparsec, plus Template Haskell derivation
+  support for reducing diagnostic boilerplate. It is inspired by Rust's miette
+  but is designed around Haskell's types and conventions.
+category:           Development, Error Handling
+license:            MIT
+license-file:       LICENSE
+author:             Sabrinathan Nair
+maintainer:         259497327+Bombay-Boyz@users.noreply.github.com
+copyright:          (c) 2026 Bombay-Boyz
+homepage:           https://github.com/Bombay-Boyz/tadka
+bug-reports:        https://github.com/Bombay-Boyz/tadka/issues
+build-type:         Simple
+tested-with:        GHC ==9.6.7, GHC ==9.8.4, GHC ==9.10.3, GHC ==9.12.4, GHC ==9.14.1
+extra-doc-files:    CHANGELOG.md
+                    README.md
+                    TADKA-TUTORIAL.md
+                    CONTRIBUTING.md
+                    assets/tadka-diagnostic.png
+-- The `docs` test-suite reads these at run time (it checks the README and the
+-- tutorial against the compiled examples), so a source distribution needs them.
+extra-source-files: test/golden/fixtures/*.txt
+                    schema/diagnostic.schema.json
+                    tadka-highlight/README.md
+                    tadka-highlight/test/Smoke.hs
+
+-- Treat warnings as errors during development and CI, but not in released
+-- builds: new GHC versions add warnings that would otherwise break downstream
+-- installs (cabal check rejects an unconditional -Werror). Enabled via
+-- cabal.project for our own builds.
+flag werror
+  description: Treat warnings as errors (enable in dev/CI, off for releases).
+  default:     False
+  manual:      True
+
+-- Shared build settings. Warnings-as-errors are honoured under the `werror`
+
+common warnings
+  default-language: GHC2021
+  ghc-options:      -Wall
+                    -Wcompat
+                    -Wredundant-constraints
+                    -Wincomplete-record-updates
+                    -Wincomplete-uni-patterns
+                    -Wpartial-fields
+                    -Widentities
+  if flag(werror)
+    ghc-options:    -Werror
+
+-- The implementation: every module under @Tadka.Internal.*@ and the
+-- dependencies they need. These modules are HIDDEN (`other-modules`): downstream
+-- code cannot import them and none of them is part of the API. The generated
+-- code of `deriveDiagnostic` refers to their definitions by original name, which
+-- does not require them to be exposed. The test suites that exercise internals
+-- directly compile this same source tree through this stanza.
+common implementation
+  hs-source-dirs:   src
+  -- Generated, checked-in Unicode table (regenerate via tools/gen-width-table.hs):
+  other-modules:    Tadka.Internal
+                    Tadka.Internal.Types
+                    Tadka.Internal.Ann
+                    Tadka.Internal.Span
+                    Tadka.Internal.Width
+                    Tadka.Internal.Context
+                    Tadka.Internal.Diagnostic
+                    Tadka.Internal.Related
+                    Tadka.Internal.Config
+                    Tadka.Internal.Render
+                    Tadka.Internal.SourceCode
+                    Tadka.Internal.Terminal
+                    Tadka.Internal.Sanitize
+                    Tadka.Internal.LineIndex
+                    Tadka.Internal.Output
+                    Tadka.Internal.Renderer.Graphical
+                    Tadka.Internal.Renderer.Narratable
+                    Tadka.Internal.Renderer.Json
+                    Tadka.Internal.Renderer.LinePlan
+                    Tadka.Internal.Renderer.Layout
+                    Tadka.Internal.TH
+                    Tadka.Internal.Generics
+                    Tadka.Internal.Exception
+                    Tadka.Internal.AdHoc
+                    Tadka.Internal.Highlight
+                    Tadka.Internal.Width.Table
+  -- Dependency pins widened for multi-GHC support: GHC 9.6.7 through 9.14.1
+  --. `array` backs the width table's binary-searched
+  -- ranges; `network-uri` validates absolute URLs.
+  --
+  -- `base` and `template-haskell` are the two bounds tied directly to GHC's
+  -- own release cadence (each GHC major ships an exact base/TH pair), so
+  -- their floors/ceilings below are chosen from that mapping, not guessed:
+  
+  --   GHC 9.6.x  -> base-4.18.x,   template-haskell-2.20
+  --   GHC 9.8.x  -> base-4.19.x,   template-haskell-2.21
+  --   GHC 9.10.x -> base-4.20.x,   template-haskell-2.22
+  --   GHC 9.12.x -> base-4.21.x,   template-haskell-2.23
+  --   GHC 9.14.1 -> base-4.22.0.0, template-haskell-2.24
+  
+  -- The remaining bounds (text/array/bytestring/containers/network-uri/
+  -- prettyprinter*/ansi-terminal/aeson) are not GHC-version-locked the same
+  -- way; the ranges below are a reasoned starting point, not a substitute for
+  -- letting `cabal build` actually solve against each GHC version in CI and
+  -- narrowing/widening from real solver failures.
+  build-depends:    base                          >=4.18   && <4.23
+                  , text                          >=2.0    && <2.3
+                  , array                          >=0.5    && <0.6
+                  , deepseq                        >=1.4    && <1.7
+                  , bytestring                     >=0.11   && <0.13
+                  , containers                     >=0.6    && <0.9
+                  , network-uri                    >=2.6    && <2.7
+                  , prettyprinter                  >=1.7    && <1.8
+                  , prettyprinter-ansi-terminal    >=1.1.3  && <1.2
+                  , ansi-terminal                  >=1.0    && <1.2
+                  , template-haskell               >=2.20   && <2.25
+                  , aeson                          >=2.1    && <2.4
+
+-- The public library. It exposes exactly one module, @Tadka@; everything else is
+-- hidden (see `implementation`). Anything a user can import is API.
+library
+  import:           warnings, implementation
+  -- A declared dependency that no module imports is a defect (checked for the
+  -- library; GHC reports it only when built through cabal).
+  ghc-options:      -Wunused-packages
+  exposed-modules:  Tadka
+
+-- Golden test suite: independently runnable (`cabal test golden`).
+-- It tests internals (the generated-code fixture names hidden modules), so it
+-- compiles the implementation sources directly instead of depending on `tadka`.
+test-suite golden
+  import:           warnings, implementation
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test/golden
+  main-is:          Main.hs
+  other-modules:    Fixtures
+                    Tadka
+
+-- Property (Hedgehog) test suite: independently runnable (`cabal test props`).
+-- Like `golden`, it compiles the implementation sources directly.
+test-suite props
+  import:           warnings, implementation
+  if impl(ghc >= 9.10)
+      ghc-options:    -Wno-incomplete-record-selectors
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test/props
+  main-is:          Main.hs
+  other-modules:    Tadka
+                    PrimitiveTypes
+                    SpanResolution
+                    RelatedWalk
+                    ConfigDispatch
+                    GraphicalSpec
+                    NarratableSpec
+                    JsonSpec
+                    DeriveSpec
+                    GenericsSpec
+                    RenderTotality
+                    MultiSource
+                    DeriveSum
+                    Tabs
+                    TermColor
+                    Hyperlink
+                    LabelCollection
+                    Labels
+                    Cause
+                    Source
+                    LinePlanSpec
+                    LayoutSpec
+                    MultiLine
+                    EdgeCases
+                    GenDiag
+                    Unicode
+                    HighlightSafety
+                    SourceLaws
+                    RenderUtil
+                    HighlightRender
+                    SourceRender
+                    CauseFull
+                    Bridge
+                    ContextLines
+                    PublicApi
+                    PanicHook
+                    HostileText
+                    ViaGenericSpec
+                    AnnotatedDoc
+                    SafeDefaults
+                    Fuzz
+                    InstanceLaws
+                    RelatedBudget
+  build-depends:    directory                     >=1.3  && <1.4
+                  , hedgehog                      >=1.7  && <1.8
+
+-- One-directional interop adapters. Each is a separate sub-library so the core
+-- library never depends on a parser package; core modules cannot import these.
+-- Every example shown in the README and tutorial lives here as real code, so
+-- the documentation cannot drift from the API. `cabal test docs` checks them;
+-- `cabal run test:docs -- --print` prints the real output the docs quote.
+test-suite docs
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test/docs
+  main-is:          Main.hs
+  other-modules:    DocCheck
+                    Example
+                    Examples.Quickstart
+                    Examples.Derive
+                    Examples.ViaGeneric
+                    Examples.Labels
+                    Examples.Chain
+                    Examples.MultiFile
+                    Examples.Family
+                    Examples.CustomSource
+                    Examples.AdHoc
+                    Examples.Highlight
+                    Examples.Formats
+                    Examples.Configure
+  build-depends:    base                          >=4.18 && <4.23
+                  , tadka
+                  , text                          >=2.0  && <2.3
+                  , prettyprinter                 >=1.7  && <1.8
+                  , template-haskell              >=2.20 && <2.25
+
+-- The complete program shown in the README's quick start, built and run, so
+-- that it cannot stop compiling without the test suite noticing.
+test-suite hello
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test/hello
+  main-is:          Main.hs
+  build-depends:    base                          >=4.18 && <4.23
+                  , tadka
+                  , text                          >=2.0  && <2.3
+                  , prettyprinter                 >=1.7  && <1.8
+
+library interop-ghc
+  import:           warnings
+  visibility:       public
+  hs-source-dirs:   interop/ghc
+  exposed-modules:  Tadka.Interop.GHC
+  -- Unlike every other bound in this file, `ghc`'s version is always exactly
+  -- the compiler's own version (there is no independently-versioned `ghc`
+  -- library to solve against on Hackage in the usual sense) — so this bound
+  -- exists only to state the supported compiler range, not to be solved
+  -- against multiple candidate versions the way `aeson` or `text` are.
+  -- `Tadka.Interop.GHC` uses only `GHC.Types.SrcLoc`'s `SrcSpan`/`RealSrcSpan`
+  -- accessors, which have been stable public GHC API since long before 9.4;
+  -- no CPP has been needed for the range below, but that should be confirmed
+  -- by an actual per-version build in CI, not assumed from the bound alone.
+  build-depends:    base       >=4.18 && <4.23
+                  , tadka
+                  , text       >=2.0  && <2.3
+                  , ghc        >=9.6  && <9.15
+
+library interop-megaparsec
+  import:           warnings
+  visibility:       public
+  hs-source-dirs:   interop/megaparsec
+  exposed-modules:  Tadka.Interop.Megaparsec
+  build-depends:    base        >=4.18 && <4.23
+                  , tadka
+                  , text        >=2.0  && <2.3
+                  , megaparsec  >=9.0  && <9.9
+
+library interop-attoparsec
+  import:           warnings
+  visibility:       public
+  hs-source-dirs:   interop/attoparsec
+  exposed-modules:  Tadka.Interop.Attoparsec
+  build-depends:    base        >=4.18 && <4.23
+                  , tadka
+                  , text        >=2.0  && <2.3
+                  , attoparsec  >=0.14 && <0.15
+
+test-suite interop
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test/interop
+  main-is:          Main.hs
+  build-depends:    base                       >=4.18 && <4.23
+                  , tadka
+                  , tadka:interop-ghc
+                  , tadka:interop-megaparsec
+                  , tadka:interop-attoparsec
+                  , text                       >=2.0  && <2.3
+                  , containers                 >=0.6  && <0.9
+                  , megaparsec                 >=9.0  && <9.9
+                  , attoparsec                 >=0.14 && <0.15
+                  , ghc                        >=9.6  && <9.15
+
+source-repository head
+  type:     git
+  location: https://github.com/Bombay-Boyz/tadka.git
+
+-- Scaling benchmark and regression gate: the cost of reporting must not grow
+-- with the size of the source for each label. Uses only base and tadka.
+-- `cabal bench` runs it; it exits non-zero if a case exceeds its budget.
+benchmark source-scaling
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   bench
+  main-is:          Main.hs
+  build-depends:    base           >=4.18 && <4.23
+                  , tadka
+                  , text           >=2.0  && <2.3
+                  , prettyprinter  >=1.7  && <1.8
