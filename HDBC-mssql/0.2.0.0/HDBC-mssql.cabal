@@ -1,0 +1,143 @@
+cabal-version:       2.4
+name:                HDBC-mssql
+version:             0.2.0.0
+synopsis:            Microsoft SQL Server driver for HDBC (pure Haskell, no ODBC)
+description:
+  An HDBC driver for Microsoft SQL Server and Azure SQL Database, built on
+  mssql-simple and ms-tds (the TDS protocol in Haskell): no ODBC driver or C
+  library is needed. TLS, certificate validation, TDS 8.0 strict encryption
+  and Microsoft Entra ID tokens come from mssql-simple.
+  .
+  Please see the README on GitHub at <https://github.com/mitsuji/HDBC-mssql#readme>
+category:            Database
+homepage:            https://github.com/mitsuji/HDBC-mssql#readme
+bug-reports:         https://github.com/mitsuji/HDBC-mssql/issues
+license:             BSD-3-Clause
+license-file:        LICENSE
+author:              Takamasa Mitsuji
+maintainer:          tkms@mitsuji.org
+copyright:           2019-2026 Takamasa Mitsuji
+build-type:          Simple
+extra-doc-files:     README.md
+                     ChangeLog.md
+                     test-common/README.md
+                     test-common/LICENSE.HDBC-postgresql
+tested-with:         GHC == 9.2.8, GHC == 9.4.8, GHC == 9.6.7, GHC == 9.8.4, GHC == 9.10.3, GHC == 9.12.2, GHC == 9.14.2
+
+source-repository head
+  type:     git
+  location: https://github.com/mitsuji/HDBC-mssql
+
+flag hrr
+  description: Build the test suite with relational-query-HDBC (HRR)
+  default:     False
+  manual:      True
+
+common warnings
+  ghc-options:      -Wall
+
+library
+  import:           warnings
+  hs-source-dirs:   src
+  exposed-modules:  Database.HDBC.MSSQL
+                    Database.HDBC.MSSQL.Internal.CodePage
+                    Database.HDBC.MSSQL.Internal.Connection
+                    Database.HDBC.MSSQL.Internal.ConnectionString
+                    Database.HDBC.MSSQL.Internal.Placeholder
+                    Database.HDBC.MSSQL.Internal.Response
+                    Database.HDBC.MSSQL.Internal.Stream
+                    Database.HDBC.MSSQL.Internal.Value
+  default-language: Haskell2010
+  build-depends:    base           >= 4.16 && < 5
+                  , HDBC           >= 2.4  && < 2.5
+                  , bytestring     >= 0.10 && < 0.13
+                  , containers     >= 0.6  && < 0.9
+                  , text           >= 1.2  && < 2.2
+                  , time           >= 1.9  && < 1.15
+                  , stm            >= 2.5  && < 2.6
+                  , transformers   >= 0.5  && < 0.7
+                  , uuid-types     >= 1.0  && < 1.1
+                  , mssql-simple   >= 0.7.4 && < 0.8
+                  , ms-tds         >= 0.5  && < 0.6
+
+test-suite HDBC-mssql-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Main.hs
+  default-language: Haskell2010
+  build-depends:    base
+                  , HDBC-mssql
+                  , HDBC
+                  , mssql-simple
+                  , ms-tds
+                  , bytestring
+                  , text
+                  , time
+                  , hspec        >= 2.7  && < 2.12
+
+-- Needs a SQL Server: MSSQL_HOST, MSSQL_PORT, MSSQL_USER, MSSQL_PASSWORD,
+-- MSSQL_DATABASE, MSSQL_CA_FILE (skipped when MSSQL_HOST is not set)
+test-suite HDBC-mssql-integration
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test-integration
+  main-is:          Main.hs
+  default-language: Haskell2010
+  build-depends:    base
+                  , HDBC-mssql
+                  , HDBC
+                  , bytestring
+                  , mssql-simple
+                  , ms-tds
+                  , text
+                  , time
+                  , hspec        >= 2.7  && < 2.12
+  ghc-options:      -threaded -rtsopts -with-rtsopts=-N
+
+-- The tests of HDBC-postgresql (test-common/README.md); needs a SQL Server
+-- as HDBC-mssql-integration (skipped when MSSQL_HOST is not set)
+test-suite HDBC-mssql-common
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test-common
+  main-is:          runtests.hs
+  other-modules:    SpecificDB
+                    SpecificDBTests
+                    TestMisc
+                    TestSbasics
+                    TestTime
+                    TestUtils
+                    Testbasics
+                    Tests
+  default-language: Haskell2010
+  cpp-options:      -DMIN_TIME_15
+  build-depends:    base
+                  , HDBC-mssql
+                  , HDBC
+                  , HUnit         >= 1.6  && < 1.7
+                  , containers
+                  , convertible
+                  , old-time
+                  , time
+  ghc-options:      -threaded
+
+-- relational-query-HDBC with this driver (cabal test -f hrr); needs a SQL
+-- Server as HDBC-mssql-integration (skipped when MSSQL_HOST is not set)
+test-suite HDBC-mssql-hrr
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test-hrr
+  main-is:          Main.hs
+  other-modules:    HrrTable
+                    HrrIdTable
+  default-language: Haskell2010
+  if !flag(hrr)
+    buildable:      False
+  build-depends:    base
+                  , HDBC-mssql
+                  , HDBC
+                  , relational-query-HDBC >= 0.7.2 && < 0.8
+                  , relational-query      >= 0.12  && < 0.13
+                  , relational-schemas    >= 0.1.8 && < 0.2
+                  , template-haskell
+                  , hspec        >= 2.7  && < 2.12
+  ghc-options:      -threaded
