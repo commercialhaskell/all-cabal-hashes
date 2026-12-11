@@ -1,0 +1,341 @@
+cabal-version: 3.12
+name: infector
+-- x-release-please-start-version
+version: 0.1.0
+-- x-release-please-end
+synopsis: Find source changes that a Cabal project's tests miss
+description:
+  Infector instruments Haskell source expressions with a GHC plugin and runs
+  the project's test suites to report which source changes they detect.
+
+category: Testing
+homepage: https://github.com/P4suta/infector
+bug-reports: https://github.com/P4suta/infector/issues
+author: Yasunobu
+maintainer: Yasunobu <hi@yasunobu.dev>
+copyright: Yasunobu
+license: MIT OR Apache-2.0
+license-files:
+  LICENSE-APACHE
+  LICENSE-MIT
+
+build-type: Simple
+tested-with: ghc ==9.14.1 || ==9.14.2
+extra-doc-files:
+  CHANGELOG.md
+  docs/README.md
+  docs/source/*.hs
+  LICENSE-APACHE
+  LICENSE-MIT
+  README.md
+
+extra-source-files:
+  docs/haddock-driver.hs
+  docs/haddock-links.hs
+  fixtures/build-plans/*.json
+  fixtures/capture-files/*.json
+  fixtures/e2e/changed-lines.bundle
+  fixtures/e2e/eligibility/cabal.project
+  fixtures/e2e/eligibility/eligibility.cabal
+  fixtures/e2e/eligibility/src/*.hs
+  fixtures/e2e/eligibility/test/*.hs
+  fixtures/e2e/plain/cabal.project
+  fixtures/e2e/plain/layout.cabal
+  fixtures/e2e/plain/src/*.hs
+  fixtures/e2e/plain/test/*.hs
+  fixtures/package-descriptions/**/*.cabal
+  fixtures/reports/*.json
+  fixtures/upstream/**/*.hs
+  plugin/fixtures/contract/*.json
+  plugin/fixtures/contract/*.txt
+  plugin/ghc-api/**/*.hs
+  plugin/infector-plugin.cabal
+  plugin/protocol/**/*.hs
+  plugin/src/**/*.hs
+
+source-repository head
+  type: git
+  location: https://github.com/P4suta/infector.git
+  subdir: infector
+
+source-repository this
+  type: git
+  location: https://github.com/P4suta/infector.git
+  -- x-release-please-start-version
+  tag: v0.1.0
+  -- x-release-please-end
+  subdir: infector
+
+common language
+  default-language: GHC2021
+  build-depends: base ^>=4.22
+
+flag maintainer-tools
+  description: Build the upstream acceptance and compile budget executables
+  default: False
+  manual: True
+
+common maintainer-tool
+  import: language
+
+  if !flag(maintainer-tools)
+    buildable: False
+
+library
+  import: language
+  hs-source-dirs:
+    src
+    plugin/protocol
+
+  exposed-modules:
+    Infector.Adapter.CampaignInterpreter
+    Infector.Adapter.CaptureWrapper
+    Infector.Core.BuildPlan
+    Infector.Core.CabalInvocation
+    Infector.Core.Campaign
+    Infector.Core.CampaignFailure
+    Infector.Core.CampaignProgram
+    Infector.Core.CaptureFile
+    Infector.Core.CaptureProtocol
+    Infector.Core.CaptureWrapper
+    Infector.Core.CommandLine
+    Infector.Core.EnvironmentChange
+    Infector.Core.ExitStatus
+    Infector.Core.InertText
+    Infector.Core.ManifestFile
+    Infector.Core.MutableSources
+    Infector.Core.MutantPhase
+    Infector.Core.Pipeline
+    Infector.Core.ProcessEnding
+    Infector.Core.Report
+    Infector.Core.Result
+    Infector.Core.RunCampaign
+    Infector.Core.SuiteRun
+    Infector.Core.Workspace
+    Infector.Protocol.BooleanProof
+    Infector.Protocol.Digest
+    Infector.Protocol.Json
+    Infector.Protocol.Manifest
+    Infector.Protocol.MutantIdentity
+    Infector.Protocol.Path
+    Infector.Protocol.Session
+    Infector.Protocol.SourceText
+
+  other-modules:
+    Infector.Adapter.GitDiff
+    Infector.Adapter.PluginBuild
+    Infector.Adapter.PluginSources
+    Infector.BundledPlugin
+    Infector.Core.JsonMembers
+    Infector.Protocol.BooleanKernel
+    Infector.Protocol.Netstring
+    Infector.Protocol.OperatorCatalog
+    Infector.Protocol.SourceTree
+
+  build-depends:
+    aeson ^>=2.3.3,
+    bytestring ^>=0.12.2,
+    Cabal-syntax ^>=3.16,
+    containers ^>=0.8,
+    directory ^>=1.3.10,
+    filepath ^>=1.5.4,
+    process ^>=1.6.26,
+    scientific ^>=0.3.10,
+    template-haskell ^>=2.24,
+    text ^>=2.1,
+    unix ^>=2.8.8,
+
+executable infector
+  import: language
+  hs-source-dirs: app
+  main-is: Main.hs
+  -- As cabal's test wrapper, the executable must see a suite's runtime options as arguments and ignore GHCRTS.
+  ghc-options:
+    -threaded
+    -rtsopts=ignoreAll
+
+  build-depends:
+    bytestring ^>=0.12.2,
+    filepath ^>=1.5.4,
+    infector,
+
+test-suite infector-test
+  import: language
+  type: exitcode-stdio-1.0
+  hs-source-dirs:
+    test/unit
+    plugin/test/protocol
+    plugin/test/common
+
+  main-is: Main.hs
+  other-modules:
+    BaselineReachTests
+    BuildPlanTests
+    CabalInvocationTests
+    CampaignFailureTests
+    CampaignMutantsTests
+    CampaignProgramTests
+    CampaignProperties
+    CampaignReportTests
+    CampaignScenarioTests
+    CampaignTests
+    CampaignWorld
+    CaptureFileTests
+    CaptureProtocolTests
+    CaptureWrapperTests
+    CommandLineTests
+    CompositionExamples
+    ContractFiles
+    DigestTests
+    EncodingEdits
+    EnvironmentCaptureProperties
+    EnvironmentCaptureTests
+    ExitStatusTests
+    FingerprintDigestTests
+    FixedSeed
+    Generators
+    GoldenKeys
+    InertTextTests
+    LayoutProject
+    ManifestFileProperties
+    ManifestFileTests
+    ManifestProperties
+    ManifestTests
+    MutableSourcesTests
+    MutantIdentityTests
+    MutantPhaseTests
+    PipelineTests
+    ReasonCodeTests
+    RelativeSourcePathTests
+    ReportProperties
+    ReportTests
+    ResultTests
+    SessionTests
+    SourcePositionModel
+    SourceTextTests
+    SuiteRunTests
+    SuiteSetupTests
+    ToolFixtures
+    WorkspaceTests
+
+  build-depends:
+    aeson ^>=2.3.3,
+    bytestring ^>=0.12.2,
+    containers ^>=0.8,
+    hedgehog ^>=1.7,
+    infector,
+    tasty ^>=1.5.5,
+    tasty-hedgehog ^>=1.4.0.2,
+    tasty-hunit ^>=0.10.2,
+    text ^>=2.1,
+
+test-suite infector-contract-test
+  import: language
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test/contract
+  main-is: Main.hs
+  other-modules:
+    ExactEnvironment
+    InfectorRun
+    InterpreterFileContract
+    InterpreterProgramContract
+    InterpreterRunContract
+    InterpreterTree
+    ProcessLock
+    WholeRunContract
+
+  -- The threaded runtime lets a deadline interrupt the wait for a suite stand-in.
+  ghc-options: -threaded
+  build-depends:
+    aeson ^>=2.3.3,
+    bytestring ^>=0.12.2,
+    containers ^>=0.8,
+    directory ^>=1.3.10,
+    filepath ^>=1.5.4,
+    infector,
+    process ^>=1.6.26,
+    tasty ^>=1.5.5,
+    tasty-hunit ^>=0.10.2,
+    temporary ^>=1.3,
+    text ^>=2.1,
+    unix ^>=2.8.8,
+
+  build-tool-depends: infector:infector
+
+test-suite infector-e2e
+  import: language
+  ghc-options: -threaded
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test/e2e
+  main-is: Main.hs
+  other-modules:
+    BoundaryCampaign
+    BundledCampaign
+    CabalShim
+    CapturedRun
+    EnumerationCampaign
+    FixtureGit
+    FixtureTree
+    GitSelection
+    NativeReport
+    PluginBuild
+    ProjectCampaign
+    ProofCampaign
+    StrykerCampaign
+
+  -- x-release-please-start-version
+  build-depends: infector-plugin ^>=0.1.0
+  -- x-release-please-end
+  build-depends:
+    aeson ^>=2.3.3,
+    bytestring ^>=0.12.2,
+    containers ^>=0.8,
+    directory ^>=1.3.10,
+    filepath ^>=1.5.4,
+    process ^>=1.6.26,
+    tasty ^>=1.5.5,
+    tasty-hunit ^>=0.10.2,
+    temporary ^>=1.3,
+    text ^>=2.1,
+
+  build-tool-depends: infector:infector
+
+executable compile-budget
+  import: maintainer-tool
+  scope: private
+  hs-source-dirs: test/compile-budget
+  main-is: Main.hs
+  build-depends:
+    bytestring ^>=0.12.2,
+    containers ^>=0.8,
+    directory ^>=1.3.10,
+    filepath ^>=1.5.4,
+    infector,
+    process ^>=1.6.26,
+    temporary ^>=1.3,
+    text ^>=2.1,
+
+executable upstream-acceptance
+  import: maintainer-tool
+  scope: private
+  hs-source-dirs:
+    test/upstream
+    test/e2e
+
+  main-is: Main.hs
+  other-modules:
+    FixtureGit
+    NativeReport
+
+  build-depends:
+    aeson ^>=2.3.3,
+    bytestring ^>=0.12.2,
+    containers ^>=0.8,
+    directory ^>=1.3.10,
+    filepath ^>=1.5.4,
+    infector,
+    process ^>=1.6.26,
+    temporary ^>=1.3,
+    text ^>=2.1,
+
+  build-tool-depends: infector:infector

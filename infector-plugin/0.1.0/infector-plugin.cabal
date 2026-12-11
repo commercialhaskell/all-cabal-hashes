@@ -1,0 +1,232 @@
+cabal-version: 3.12
+name: infector-plugin
+-- x-release-please-start-version
+version: 0.1.0
+-- x-release-please-end
+synopsis: The GHC plugin that embeds every mutant of a module behind its own guard
+description:
+  The Infector plugin checks source replacements with GHC, instruments the
+  accepted expressions, and records the source edits that the CLI can activate.
+
+category: Testing
+homepage: https://github.com/P4suta/infector
+bug-reports: https://github.com/P4suta/infector/issues
+author: Yasunobu
+maintainer: Yasunobu <hi@yasunobu.dev>
+copyright: Yasunobu
+license: MIT OR Apache-2.0
+license-files:
+  LICENSE-APACHE
+  LICENSE-MIT
+
+build-type: Simple
+tested-with: ghc ==9.14.1 || ==9.14.2
+extra-doc-files:
+  CHANGELOG.md
+  docs/README.md
+  docs/source/*.hs
+  LICENSE-APACHE
+  LICENSE-MIT
+  README.md
+
+extra-source-files:
+  docs/haddock-driver.hs
+  docs/haddock-links.hs
+  fixtures/**/*.hs
+  fixtures/**/*.lhs
+  fixtures/contract/*.json
+  fixtures/contract/*.txt
+  fixtures/switch/negation/.gitattributes
+  fixtures/switch/positions/.gitattributes
+
+source-repository head
+  type: git
+  location: https://github.com/P4suta/infector.git
+  subdir: infector/plugin
+
+source-repository this
+  type: git
+  location: https://github.com/P4suta/infector.git
+  -- x-release-please-start-version
+  tag: v0.1.0
+  -- x-release-please-end
+  subdir: infector/plugin
+
+common language
+  default-language: GHC2021
+  build-depends: base ^>=4.22
+
+library
+  import: language
+  hs-source-dirs: src
+  exposed-modules: Infector.Plugin
+  other-modules:
+    Infector.Plugin.BuildFingerprint
+    PackageInfo_infector_plugin
+
+  autogen-modules: PackageInfo_infector_plugin
+  build-depends:
+    bytestring ^>=0.12.2,
+    containers ^>=0.8,
+    directory ^>=1.3.10,
+    filepath ^>=1.5.4,
+    infector-plugin:ghc-api,
+    infector-plugin:protocol,
+    template-haskell ^>=2.24,
+    text ^>=2.1,
+
+library ghc-api
+  import: language
+  hs-source-dirs: ghc-api/ghc-9.14
+  exposed-modules:
+    Infector.Ghc.BooleanRegion
+    Infector.Ghc.Catalog
+    Infector.Ghc.Plugin
+
+  other-modules:
+    Infector.Ghc.Ast
+    Infector.Ghc.CandidateDecision
+    Infector.Ghc.MethodDeclarations
+    Infector.Ghc.ModuleAction
+    Infector.Ghc.MutationOffsets
+    Infector.Ghc.Preprocessed
+    Infector.Ghc.Switch
+    Infector.Ghc.WrittenName
+
+  build-depends:
+    bytestring ^>=0.12.2,
+    containers ^>=0.8,
+    directory ^>=1.3.10,
+    filepath ^>=1.5.4,
+    ghc ^>=9.14,
+    ghc-boot ^>=9.14,
+    infector-plugin:protocol,
+    text ^>=2.1,
+
+library protocol
+  import: language
+  hs-source-dirs: protocol
+  exposed-modules:
+    Infector.Protocol.BooleanProof
+    Infector.Protocol.Digest
+    Infector.Protocol.Json
+    Infector.Protocol.Manifest
+    Infector.Protocol.MutantIdentity
+    Infector.Protocol.OperatorCatalog
+    Infector.Protocol.Path
+    Infector.Protocol.Session
+    Infector.Protocol.SourceText
+    Infector.Protocol.SourceTree
+
+  other-modules:
+    Infector.Protocol.BooleanKernel
+    Infector.Protocol.Netstring
+
+  build-depends:
+    bytestring ^>=0.12.2,
+    containers ^>=0.8,
+    text ^>=2.1,
+
+test-suite infector-plugin-test
+  import: language
+  type: exitcode-stdio-1.0
+  hs-source-dirs:
+    test/protocol
+    test/common
+
+  main-is: Main.hs
+  other-modules:
+    ContractFiles
+    DigestTests
+    FingerprintDigestTests
+    FixedSeed
+    Generators
+    GoldenKeys
+    ManifestProperties
+    ManifestTests
+    MutantIdentityTests
+    ReasonCodeTests
+    RelativeSourcePathTests
+    SessionTests
+    SourcePositionModel
+    SourceTextTests
+    SourceTreeDigestTests
+    SourceTreeModel
+
+  build-depends:
+    aeson ^>=2.3.3,
+    bytestring ^>=0.12.2,
+    containers ^>=0.8,
+    hedgehog ^>=1.7,
+    infector-plugin:protocol,
+    tasty ^>=1.5.5,
+    tasty-hedgehog ^>=1.4.0.2,
+    tasty-hunit ^>=0.10.2,
+    text ^>=2.1,
+
+test-suite infector-plugin-compile-test
+  import: language
+  type: exitcode-stdio-1.0
+  hs-source-dirs:
+    test/compile
+    test/common
+
+  main-is: Main.hs
+  other-modules:
+    AbsorbedFailureTests
+    ActivationTests
+    BaselineTests
+    BooleanProofTests
+    CoverageTests
+    FatalFailureTests
+    FixedSeed
+    Harness.FindLibDir
+    Harness.LibDir
+    Harness.LintCanary
+    Harness.Observation
+    Harness.Refusal
+    Harness.Session
+    Harness.SourceChange
+    Harness.Workspace
+    HarnessTests
+    LazinessTests
+    ManifestTests
+    ModuleIdentityTests
+    NonCandidateTests
+    ObservationTests
+    Outcomes
+    PluginIdentityTests
+    PluginSessions
+    PositionTests
+    RecompilationTests
+    RejectionTests
+    ReplacementTests
+    SeparateFormTests
+    SourceTreeModel
+    SweepTests
+    SwitchBuilds
+    SwitchPrograms
+    TraceTests
+    TraversalTests
+    UncoveredTests
+
+  ghc-options: -threaded
+  build-depends:
+    bytestring ^>=0.12.2,
+    containers ^>=0.8,
+    directory ^>=1.3.10,
+    exceptions ^>=0.10.11,
+    filepath ^>=1.5.4,
+    ghc ^>=9.14,
+    hedgehog ^>=1.7,
+    hpc ^>=0.7.0.2,
+    infector-plugin,
+    infector-plugin:ghc-api,
+    infector-plugin:protocol,
+    process ^>=1.6.26,
+    tasty ^>=1.5.5,
+    tasty-hedgehog ^>=1.4.0.2,
+    tasty-hunit ^>=0.10.2,
+    template-haskell ^>=2.24,
+    temporary ^>=1.3,
+    text ^>=2.1,
