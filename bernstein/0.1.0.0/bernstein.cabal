@@ -1,0 +1,241 @@
+cabal-version:      3.8
+name:               bernstein
+version:            0.1.0.0
+synopsis:           Multivariate Taylor models in Bernstein form
+description:
+  A toolbox for fast and correct real root isolation using Taylor models, with
+  polynomials stored as tensors of coefficients in the Bernstein basis.
+homepage:           https://codeberg.org/sheaf/bernstein
+license:            BSD-3-Clause
+license-file:       LICENSE
+author:             sheaf
+maintainer:         sheaf
+category:           Math
+build-type:         Simple
+extra-source-files:
+  fortran/*.f90
+extra-doc-files:
+  changelog.md
+  readme.md
+
+source-repository head
+    type:     git
+    location: https://codeberg.org/sheaf/bernstein
+
+common common
+    build-depends:
+        base
+          >= 4.22    && < 5
+      , primitive
+          >= 0.9     && < 0.10
+
+    default-language:
+      GHC2024
+
+    ghc-options:
+      -Wall -optc-O3
+      -mavx2 -mfma
+      -fexpose-all-unfoldings
+      -fspecialise-aggressively
+      -fpolymorphic-specialisation
+      -flate-dmd-anal
+      -fmax-worker-args=200
+      -fwarn-missing-local-signatures
+      -fwarn-incomplete-patterns
+      -fwarn-incomplete-uni-patterns
+      -fwarn-missing-deriving-strategies
+      -fno-warn-unticked-promoted-constructors
+
+    -- On GHC 10.0 and below, the X86 NCG silently miscompiles 256-bit SIMD
+    -- operations, when it should instead reject them as unsupported
+    -- (see e.g. https://gitlab.haskell.org/ghc/ghc/-/work_items/27767).
+    -- Support for 256-bit SIMD operations is added to the NCG in GHC 10.2.
+    if impl(ghc < 10.2)
+      ghc-options:
+        -fllvm
+
+    default-extensions:
+        BangPatterns
+        BlockArguments
+        ConstraintKinds
+        DataKinds
+        DeriveAnyClass
+        DeriveTraversable
+        DeriveGeneric
+        DerivingVia
+        FlexibleContexts
+        FlexibleInstances
+        FunctionalDependencies
+        GADTs
+        GeneralisedNewtypeDeriving
+        InstanceSigs
+        LambdaCase
+        LexicalNegation
+        MagicHash
+        MultiWayIf
+        NamedFieldPuns
+        NoStarIsType
+        PatternSynonyms
+        RankNTypes
+        RecordWildCards
+        RoleAnnotations
+        StandaloneDeriving
+        StandaloneKindSignatures
+        TupleSections
+        TypeAbstractions
+        TypeApplications
+        TypeFamilyDependencies
+        TypeOperators
+        UnboxedTuples
+        ViewPatterns
+
+common lib-common
+    import:
+      common
+
+    build-depends:
+        deepseq
+          >= 1.5     && < 1.6
+      , ghc-experimental
+          >= 9.1401  && < 11
+
+common exe-common
+    import:
+      common
+
+    build-depends:
+        bernstein:interval
+      , bernstein:memory
+      , bernstein
+      , bernstein:bernstein-fortran
+      , code-page
+          >= 0.2     && < 0.3
+      , tasty
+          >= 1.5     && < 1.6
+
+library interval
+    import:
+      lib-common
+
+    visibility: public
+
+    hs-source-dirs:
+      lib/interval
+
+    exposed-modules:
+      Math.Interval
+      Math.Rounding
+
+    build-depends:
+        rounded-hw
+          >= 0.4.0.3 && < 0.5
+
+library memory
+    import:
+      common
+
+    visibility: public
+
+    hs-source-dirs:
+      lib/memory
+
+    exposed-modules:
+      Memory.Arena
+      Memory.Vector
+
+library
+    import:
+      lib-common
+
+    hs-source-dirs:
+      lib/bernstein
+
+    exposed-modules:
+      Math.Bernstein
+      Math.Bernstein.Bounds
+      Math.Bernstein.Composition
+      Math.Bernstein.Shape
+      Math.Bernstein.System
+
+    other-modules:
+      Data.DoubleX4
+      Math.Bernstein.Kernel
+
+    build-depends:
+        bernstein:interval
+      , bernstein:memory
+      , containers
+          >= 0.8     && < 0.9
+
+library bernstein-fortran
+    import:
+      common
+
+    hs-source-dirs:
+      lib/bernstein-fortran
+
+    exposed-modules:
+      Math.Bernstein.Fortran
+
+    build-depends:
+        bernstein:interval
+      , bernstein:memory
+      , bernstein
+
+    include-dirs:
+      fortran
+
+    extra-libraries:
+      bernstein
+      gfortran
+
+    extra-libraries-static:
+      bernstein
+      gfortran
+
+    ghc-options:
+      -optl-static-libgfortran -optl-static-libquadmath
+
+test-suite test-bernstein
+    import:
+      exe-common
+
+    type:
+      exitcode-stdio-1.0
+
+    hs-source-dirs:
+      test
+
+    main-is:
+      Math/Bernstein/Test.hs
+
+    other-modules:
+      Math.Double.Gen
+
+    build-depends:
+        falsify
+          >= 0.4     && < 0.5
+      , tasty-falsify
+          >= 0.1     && < 0.2
+
+benchmark bench-bernstein
+    import:
+      exe-common
+
+    type:
+      exitcode-stdio-1.0
+
+    hs-source-dirs:
+      bench
+
+    main-is:
+      Math/Bernstein/Bench.hs
+
+    build-depends:
+        deepseq
+          >= 1.5     && < 1.6
+      , tasty-bench
+          >= 0.5     && < 0.6
+
+    ghc-options:
+      -rtsopts "-with-rtsopts=-T"
