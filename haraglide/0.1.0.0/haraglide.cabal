@@ -1,0 +1,103 @@
+cabal-version: 3.8
+name:          haraglide
+version:       0.1.0.0
+synopsis:      Compile-time typed i18n messages from JSON, without committed generated code
+description:
+    Haraglide turns per-locale JSON message definitions into typed Haskell
+    message functions at compile time via Template Haskell. Generated code is
+    a build artifact only, missing translations and placeholder mismatches are
+    compile-time errors, locales are explicit values resolved once by the
+    caller, and each locale lives in its own module so unused locales never
+    reach the binary.
+category:      Internationalization, Text
+license:       BSD-3-Clause
+license-file:  LICENSE
+copyright:     2026 tokunaga
+author:        tokunaga
+maintainer:    tokunaga@jocarium.productions
+build-type:    Simple
+tested-with:   GHC ==9.14.1
+extra-doc-files:
+    README.md
+    CHANGELOG.md
+extra-source-files:
+    example/messages/*.json
+    test/fixtures/messages/*.json
+
+common shared
+    default-language: GHC2024
+    default-extensions:
+        BlockArguments
+        OverloadedStrings
+    ghc-options:
+        -Wall
+        -Wcompat
+        -Wincomplete-record-updates
+        -Wincomplete-uni-patterns
+        -Wredundant-constraints
+        -Wunused-packages
+    build-depends:
+        base >=4.20 && <5,
+        text >=2.0 && <2.2
+
+library
+    import: shared
+    hs-source-dirs: src
+    exposed-modules:
+        Haraglide
+        Haraglide.Catalog
+        Haraglide.Locale
+        Haraglide.Plural
+        Haraglide.Segment
+        Haraglide.TH
+        Haraglide.Internal.Json
+        Haraglide.Internal.Load
+        Haraglide.Internal.Model
+    build-depends:
+        bytestring >=0.11 && <0.13,
+        containers >=0.6 && <0.9,
+        filepath >=1.4 && <1.6,
+        template-haskell >=2.20 && <2.25
+
+executable haraglide-example
+    import: shared
+    hs-source-dirs: example
+    main-is: Main.hs
+    other-modules:
+        Messages.Dispatch
+        Messages.En
+        Messages.Ja
+    build-depends: haraglide
+
+test-suite haraglide-test
+    import: shared
+    type: exitcode-stdio-1.0
+    hs-source-dirs: test
+    main-is: Main.hs
+    other-modules:
+        Haraglide.GeneratedSpec
+        Haraglide.JsonSpec
+        Haraglide.LoadSpec
+        Haraglide.LocaleSpec
+        Haraglide.ModelSpec
+        Messages.App
+        Messages.Dispatch
+        Messages.En
+        Messages.Ja
+    build-depends:
+        haraglide,
+        bytestring,
+        containers,
+        hspec >=2.11 && <2.12,
+        QuickCheck >=2.14 && <2.20
+
+benchmark haraglide-bench
+    import: shared
+    type: exitcode-stdio-1.0
+    hs-source-dirs: bench
+    main-is: Main.hs
+    ghc-options: -threaded -rtsopts "-with-rtsopts=-T"
+    build-depends:
+        haraglide,
+        bytestring,
+        containers
