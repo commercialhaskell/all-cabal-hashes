@@ -1,0 +1,187 @@
+cabal-version:      3.0
+name:               fast-xml
+version:            0.2.0.2
+synopsis:           A fast, complete, well-formedness-checking XML 1.0 parser built on flatparse
+description:
+  A fast, complete, non-validating XML 1.0 parser for strict 'ByteString'
+  input, built on @flatparse@. It checks well-formedness fully, handles
+  DTD entities and attribute defaults, and passes the applicable W3C XML
+  Conformance Test Suite.
+
+  Interfaces:
+
+  * "Text.XML.Fast": an ordinary DOM, with query helpers and rendering.
+
+  * "Text.XML.Fast.Compact": a read-only DOM in one flat array, the fastest
+    way to read data out of a large document.
+
+  * "Text.XML.Fast.SAX": a fold over events, and over selected elements one
+    at a time.
+
+  * "Text.XML.Fast.File": memory-mapped files, for documents larger than
+    memory.
+
+  * "Text.XML.Fast.Stream": an incremental parser for input that arrives in
+    chunks, with adapters in @fast-xml-conduit@ and @fast-xml-streamly@.
+
+  * "Text.XML.Fast.Namespace": namespace resolution.
+
+  Safe by default: no external entities, and capped entity expansion.
+  Accepts UTF-8, UTF-16, US-ASCII and ISO-8859-1.
+
+  __Strings you keep keep the whole input in memory.__ Names, attribute
+  values and text are slices of the input, not copies, so one short string
+  kept from a large document keeps all of it alive. Copy what outlives the
+  document, with 'Data.ByteString.copy' or 'Text.XML.Fast.Types.copyElement'.
+
+  See the README for examples and benchmarks.
+license:            BSD-3-Clause
+license-file:       LICENSE
+author:             Lorenzo
+maintainer:         Lorenzo
+homepage:           https://github.com/lorenzo/fast-xml
+bug-reports:        https://github.com/lorenzo/fast-xml/issues
+category:           XML, Parsing
+build-type:         Simple
+extra-doc-files:    README.md
+                    CHANGELOG.md
+tested-with:        GHC == 9.14.1
+
+flag check-bounds
+  description:
+    A build of the library for testing. Bounds checks on array primitives
+    (-fcheck-prim-bounds): an out-of-bounds array access stops the program
+    instead of reading or writing the wrong memory. Yield points in every
+    loop (-fno-omit-yields): a loop that never allocates can still be
+    interrupted, so the test suite's timeout turns a hang into a failure.
+  default:     False
+  manual:      True
+
+
+source-repository head
+  type:     git
+  location: https://github.com/lorenzo/fast-xml.git
+
+common shared
+  default-language: GHC2021
+  ghc-options:      -Wall -Wno-name-shadowing -Wno-unused-do-bind
+  default-extensions:
+    BangPatterns
+    BlockArguments
+    DeriveAnyClass
+    DeriveGeneric
+    StrictData
+    LambdaCase
+    MagicHash
+    OverloadedStrings
+    UnboxedTuples
+
+library
+  import:           shared
+  hs-source-dirs:   src
+  exposed-modules:
+    Text.XML.Fast
+    Text.XML.Fast.Types
+    Text.XML.Fast.Parser
+    Text.XML.Fast.SAX
+    Text.XML.Fast.SAX.IO
+    Text.XML.Fast.Render
+    Text.XML.Fast.Namespace
+    Text.XML.Fast.Query
+    Text.XML.Fast.Compact
+    Text.XML.Fast.File
+    Text.XML.Fast.Stream
+  other-modules:
+    Text.XML.Fast.Internal.Tables
+    Text.XML.Fast.Internal.Prim
+    Text.XML.Fast.Internal.Monad
+    Text.XML.Fast.Internal.Lexer
+    Text.XML.Fast.Internal.DTD
+    Text.XML.Fast.Internal.Prolog
+    Text.XML.Fast.Internal.DOM
+    Text.XML.Fast.Internal.SAX
+    Text.XML.Fast.Internal.Encoding
+    Text.XML.Fast.Internal.Text
+    Text.XML.Fast.Internal.RawText
+  build-depends:
+      base             >= 4.18 && < 5
+    , bytestring       >= 0.11.2 && < 0.13
+    , containers       >= 0.6 && < 0.9
+    , deepseq          >= 1.4 && < 1.7
+    , flatparse        >= 0.5.1 && < 0.6
+    , primitive        >= 0.8 && < 0.10
+    , template-haskell >= 2.20 && < 2.26
+    , text             >= 2.0 && < 2.2
+  -- not on WASI, where 'Text.XML.Fast.File.mapFile' reads the file instead
+  if !os(windows) && !os(wasi) && !arch(wasm32)
+    build-depends:  unix >= 2.8 && < 2.9
+  if flag(check-bounds)
+    ghc-options:    -fcheck-prim-bounds -fno-omit-yields
+
+test-suite fast-xml-test
+  import:           shared
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Main.hs
+  other-modules:    Conformance, ExtraEntities, Fuzz, Incremental, Patterns, Review, Streaming
+  ghc-options:      -Wno-incomplete-uni-patterns -Wno-incomplete-patterns
+  -- WASI has no threaded runtime
+  if !arch(wasm32)
+    ghc-options:    -threaded
+  build-depends:
+      base < 5
+    , bytestring
+    , containers
+    , deepseq
+    , directory
+    , filepath
+    , fast-xml
+    , tasty            >= 1.4
+    , tasty-hunit      >= 0.10
+    , tasty-quickcheck >= 0.10
+    , text
+
+-- Checks on the optimised Core of the hot paths (no allocation, no type
+-- class dictionaries), made when this suite is compiled. It builds the
+-- library's sources itself, so that it can reach the internal modules.
+test-suite fast-xml-inspection
+  import:           shared
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   src test/inspection
+  main-is:          Main.hs
+  ghc-options:      -O2 -fplugin=Test.Inspection.Plugin
+  other-modules:
+    Text.XML.Fast.Types
+    Text.XML.Fast.Internal.Tables
+    Text.XML.Fast.Internal.Prim
+    Text.XML.Fast.Internal.Monad
+    Text.XML.Fast.Internal.Lexer
+    Text.XML.Fast.Internal.RawText
+    Text.XML.Fast.Internal.Text
+  build-depends:
+      base < 5
+    , bytestring
+    , containers
+    , deepseq
+    , flatparse
+    , primitive
+    , template-haskell
+    , text
+    , inspection-testing >= 0.5 && < 0.7
+
+benchmark fast-xml-bench
+  import:           shared
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   bench
+  main-is:          Main.hs
+  ghc-options:      -rtsopts "-with-rtsopts=-A64m"
+  build-depends:
+      base < 5
+    , bytestring
+    , deepseq
+    , fast-xml
+    , tasty-bench      >= 0.3
+    , hexml
+    , xeno
+    , xml
+    , xml-conduit
