@@ -1,0 +1,130 @@
+cabal-version: 3.0
+name:           neomusic
+version:        1.0.1.0
+category:       Sound
+synopsis:       Algebraic music notation: .neomusic scores to audio, MIDI and piano sheets
+description:    Please see the README on GitHub at <https://github.com/hyperswine/neomusic#readme>
+homepage:       https://github.com/hyperswine/neomusic#readme
+bug-reports:    https://github.com/hyperswine/neomusic/issues
+author:         Jasen Qin
+maintainer:     jasen.qin33@gmail.com
+copyright:      2026 Jasen Qin (hyperswine)
+license:        MIT
+license-file:   LICENSE
+build-type:     Simple
+tested-with:    GHC ==9.8.2 || ==9.10.3 || ==9.12.4 || ==9.14.2
+extra-doc-files: CHANGELOG.md
+extra-source-files:
+    README.md
+    docs/*.md
+    examples/neomusic/*.neomusic
+    examples/neomusic/acoustic/*.sfz
+    examples/neomusic/acoustic/*.py
+    examples/neomusic/acoustic/*.json
+    examples/neomusic/acoustic/README.md
+    examples/neomusic/bass/*.sfz
+    examples/neomusic/bass/*.py
+    examples/neomusic/bass/*.json
+    examples/neomusic/bass/README.md
+    examples/neomusic/rock/*.sfz
+    examples/neomusic/rock/*.py
+    examples/neomusic/rock/*.json
+    examples/neomusic/rock/README.md
+    examples/neomusic/vsco/*.sfz
+    examples/neomusic/vsco/*.py
+    examples/neomusic/rooms/*.py
+    examples/neomusic/samples.lock.json
+    scripts/*.py
+    test/golden/neomusic/*.ly
+    test/golden/regression/*.neomusic
+    test/golden/regression/*.parse
+    test/golden/regression/*.audio
+    test/golden/regression/*.mid
+    src/NeoMusic/prelude.neomusic
+
+source-repository head
+  type: git
+  location: https://github.com/hyperswine/neomusic
+
+common warnings
+  ghc-options:
+    -Wall -Wcompat -Widentities -Wincomplete-record-updates
+    -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules
+    -Wpartial-fields -Wredundant-constraints
+  default-language: Haskell2010
+
+common deps
+  build-depends:
+        base >=4.19 && <5
+      , bytestring >=0.12.1 && <0.13
+      , containers >=0.6.8 && <0.9
+      , directory >=1.3.8 && <1.4
+      , filepath >=1.4.200 && <1.6
+      , parsec >=3.1.17 && <3.2
+      , process >=1.6.18 && <1.7
+      , template-haskell >=2.21.0 && <2.25
+      , temporary >=1.3 && <1.4
+      , vector >=0.13.1 && <0.14
+
+-- The public API, frozen for 1.x (docs/2026-12-14-V1-RELEASE-CRITERIA.md):
+-- 1.x may add to these modules but not remove or change what they export.
+library
+  import: warnings, deps
+  hs-source-dirs: src
+  exposed-modules:
+        NeoMusic.Analysis
+      , NeoMusic.Audio
+      , NeoMusic.Language
+      , NeoMusic.Midi
+      , NeoMusic.Numeric
+      , NeoMusic.Pitch
+      , NeoMusic.Recording
+      , NeoMusic.Score
+      , NeoMusic.Sheet
+      , NeoMusic.Signal
+  -- The prelude's text is an implementation detail of NeoMusic.Language: the
+  -- prelude's definitions are documented as language (docs/REFERENCE.md), not
+  -- as a Haskell value someone could depend on.
+  other-modules:
+        NeoMusic.Prelude
+
+-- The command line is not library API. It lives in a private sublibrary rather
+-- than inside the executable so the test suite can still test the parser
+-- (a test-suite cannot import an executable's modules).
+library cli
+  import: warnings, deps
+  visibility: private
+  hs-source-dirs: app/cli
+  exposed-modules:
+        NeoMusic.Cli
+      , NeoMusic.Samples
+  -- Paths_neomusic gives --version the package version, so the two can't drift.
+  other-modules:
+        Paths_neomusic
+  autogen-modules:
+        Paths_neomusic
+  build-depends: neomusic
+
+executable neomusic
+  import: warnings, deps
+  main-is: Main.hs
+  hs-source-dirs: app/neomusic
+  build-depends: neomusic, neomusic:cli
+  -- Four cores: `analyze` measures the parts in parallel, one stem on each.
+  ghc-options: -O2 -threaded -rtsopts "-with-rtsopts=-N4"
+
+test-suite neomusic-test
+  import: warnings, deps
+  type: exitcode-stdio-1.0
+  main-is: Spec.hs
+  hs-source-dirs: test
+  other-modules:
+      AnalysisTests
+    , CheckTests
+    , CliTests
+    , GoldenTests
+    , NeoMusicScoreTests
+    , NeoMusicTests
+    , SamplesTests
+  build-depends: neomusic, neomusic:cli, hedgehog >=1.5 && <1.8
+  ghc-options: -threaded -rtsopts -with-rtsopts=-N
