@@ -1,0 +1,250 @@
+cabal-version: 3.4
+name:          talos
+version:       0.2.0.0
+synopsis:      Pure Haskell SIMD-accelerated On-Demand JSON parser and encoder (zero FFI)
+description:
+  A pure Haskell (zero-FFI by default) JSON parser and encoder modeled on
+  @simdjson@'s two-stage On-Demand architecture using GHC 10's native 128-bit
+  SIMD primops.
+
+  == QuickStart
+
+  @
+  {-# LANGUAGE DeriveGeneric, DerivingStrategies, DerivingVia, OverloadedStrings #-}
+
+  import Data.Int (Int64)
+  import Data.Talos
+  import Data.Text (Text)
+  import GHC.Generics (Generic, Generically(..))
+
+  data Event
+    = Ping
+    | Move { x :: !Int64, y :: !Int64, label :: !(Maybe Text) }
+    deriving stock (Show, Eq, Generic)
+    deriving (FromJson, ToJson) via (Generically Event)
+
+  main :: IO ()
+  main = do
+    let bytes = encode (Move 10 25 (Just "player-1"))
+    print (decode \@Event bytes)
+  @
+
+  For benchmarks, streaming folds (@Data.Talos.Fold@), single-pass
+  @ObjectQuery@, effectful @DecoderT@, @QualifiedDo@ encoding, diagnostics,
+  and SIMD backend flags (@-f-simd@, @-f+c-simd@), see the full README on
+  GitHub: <https://github.com/boarders/talos>.
+category:      JSON, Parsing
+license:       0BSD
+license-file:  LICENSE
+author:        Callan McGill
+maintainer:    Callan McGill
+homepage:      https://github.com/boarders/talos
+bug-reports:   https://github.com/boarders/talos/issues
+tested-with:   GHC == 10.0.1
+build-type:    Simple
+extra-doc-files:
+  CHANGELOG.md
+
+source-repository head
+  type:     git
+  location: https://github.com/boarders/talos.git
+
+flag simd
+  description:
+    Enable native 128-bit pure-Haskell SIMD primops (GHC >= 10.0). Disable
+    (@-f-simd@) for GHCi bytecode execution or SWAR-only builds.
+  default:     True
+  manual:      True
+
+flag c-simd
+  description:
+    Opt-in decode-only C intrinsics FFI backend for structural scan + SIMD UTF-8
+    instructions not yet exposed as GHC primops (TBL/PSHUFB, CMEQ/PCMPEQB,
+    ADDP/PMOVMSKB, UQSUB). Encoding remains pure Haskell SIMD. Disabled by
+    default; out-of-the-box builds are 100% pure Haskell.
+  default:     False
+  manual:      True
+
+flag ecosystem-bench
+  description:
+    Enable the pure-Haskell multi-library ecosystem comparison benchmark
+    (adds json-syntax, json-stream, and jsonifier benchmark dependencies).
+  default:     False
+  manual:      True
+
+common shared-options
+  default-language: GHC2021
+  ghc-options:
+    -Wall
+    -Wno-unused-imports
+
+library
+  import:          shared-options
+  hs-source-dirs:  src
+  if flag(simd)
+    hs-source-dirs: backends/encode-simd
+  else
+    hs-source-dirs: backends/encode-swar
+  if flag(c-simd)
+    hs-source-dirs: backends/scan-c
+    c-sources:      cbits/talos_simd.c
+    cc-options:     -O3 -Wall -Wextra
+  elif flag(simd)
+    hs-source-dirs: backends/scan-simd
+  else
+    hs-source-dirs: backends/scan-swar
+  exposed-modules:
+    Data.Talos
+    Data.Talos.Prelude
+    Data.Talos.Error
+    Data.Talos.Diagnostic
+    Data.Talos.Options
+    Data.Talos.OnDemand
+    Data.Talos.Pointer
+    Data.Talos.Decode
+    Data.Talos.Fold
+    Data.Talos.Query
+    Data.Talos.Stream
+    Data.Talos.Trans
+    Data.Talos.Encode
+    Data.Talos.Encode.Do
+    Data.Talos.Derive
+    Data.Talos.Value
+    Data.Talos.Internal.Buffer
+    Data.Talos.Internal.Scan
+    Data.Talos.Internal.Scan.BitLogic
+    Data.Talos.Internal.Scan.Simd
+    Data.Talos.Internal.Scan.Swar
+    Data.Talos.Internal.String
+    Data.Talos.Internal.Number
+    Data.Talos.Internal.Ryu
+    Data.Talos.Internal.Encode
+    Data.Talos.Internal.Encode.Fast
+  build-depends:
+    , base                 >= 4.23 && < 5
+    , bytestring           >= 0.12 && < 0.13
+    , containers           >= 0.7  && < 0.9
+    , deepseq              >= 1.5  && < 1.6
+    , ghc-prim             >= 0.14 && < 0.15
+    , hashable             >= 1.4  && < 1.6
+    , primitive            >= 0.8  && < 0.10
+    , scientific           >= 0.3  && < 0.4
+    , talos-simd           >= 0.1  && < 0.2
+    , template-haskell     >= 2.25 && < 2.26
+    , text                 >= 2.1  && < 2.2
+    , time                 >= 1.12 && < 1.16
+    , transformers         >= 0.6  && < 0.7
+    , unordered-containers >= 0.2  && < 0.3
+    , vector               >= 0.13 && < 0.14
+
+test-suite talos-test
+  import:          shared-options
+  type:            exitcode-stdio-1.0
+  hs-source-dirs:  test
+  main-is:         Main.hs
+  other-modules:
+    Test.Generators
+    Test.Minefield
+    Test.Oracle
+    Test.Oracle.BitLogic
+    Test.Oracle.Encode
+    Test.Oracle.Number
+    Test.Oracle.Scan
+    Test.Oracle.String
+    Test.Properties.RoundTrip
+    Test.Properties.Scan
+    Test.Properties.Differential
+    Test.Properties.GenericsAndTypes
+    Test.Properties.Ergonomics
+    Test.Properties.Audit
+    Test.Properties.QueryAndFold
+    Test.Properties.InstancesAndErrors
+  build-depends:
+    , aeson                >= 2.2
+    , base
+    , bytestring
+    , containers
+    , deepseq
+    , directory
+    , filepath
+    , hedgehog             >= 1.4
+    , talos
+    , scientific           >= 0.3
+    , tasty                >= 1.4
+    , tasty-hedgehog       >= 1.4
+    , tasty-hunit          >= 0.10
+    , text
+    , time
+    , transformers
+    , unordered-containers
+    , vector               >= 0.13
+
+test-suite talos-readme-examples
+  import:          shared-options
+  type:            exitcode-stdio-1.0
+  hs-source-dirs:  test
+  main-is:         ReadmeExamples.hs
+  other-modules:
+    ReadmeTweetSummary
+  build-depends:
+    , base
+    , bytestring
+    , containers
+    , directory
+    , talos
+    , text
+    , transformers
+
+test-suite talos-doctest
+  import:          shared-options
+  type:            exitcode-stdio-1.0
+  hs-source-dirs:  test
+  main-is:         Doctest.hs
+  build-depends:
+    , base
+    , bytestring
+    , containers
+    , directory
+    , filepath
+    , process
+    , talos
+    , text
+    , transformers
+
+benchmark talos-bench
+  import:          shared-options
+  type:            exitcode-stdio-1.0
+  hs-source-dirs:  bench
+  main-is:         Main.hs
+  build-depends:
+    , aeson      >= 2.2
+    , base
+    , bytestring
+    , deepseq
+    , talos
+    , text
+
+benchmark talos-ecosystem-bench
+  import:          shared-options
+  type:            exitcode-stdio-1.0
+  hs-source-dirs:  bench
+  main-is:         EcosystemBench.hs
+  if flag(ecosystem-bench)
+    buildable:     True
+    build-depends:
+      , aeson               >= 2.2
+      , base
+      , byteslice           >= 0.2
+      , bytestring
+      , deepseq
+      , json-stream         >= 0.4
+      , json-syntax         >= 0.3
+      , jsonifier           >= 0.2
+      , primitive           >= 0.8
+      , scientific          >= 0.3
+      , scientific-notation >= 0.1
+      , talos
+      , text
+  else
+    buildable:     False
+    build-depends: base >= 4.23 && < 5
