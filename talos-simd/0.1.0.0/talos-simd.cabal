@@ -1,0 +1,160 @@
+cabal-version: 3.4
+name:          talos-simd
+version:       0.1.0.0
+synopsis:      Pure Haskell 128-bit SIMD, SWAR, bit-parallel, UTF-8, and IEEE-754 primitives
+description:
+  Format-agnostic, pure-Haskell (zero-FFI, zero-@-XCPP@) foundation powering
+  the Talos parser and encoder family (@talos@, @talos-csv@) on 64-bit
+  little-endian platforms (@x86_64@, @AArch64@) with GHC >= 10.0 (and a
+  portable @-f-simd@ SWAR-only mode supporting GHC >= 9.6).
+
+  Provides:
+
+  * 64-byte-aligned space-padded @PaddedBuffer@ with zero-copy carry+chunk
+    fusion ("Data.Talos.Simd.Buffer")
+  * 128-bit native @Word8X16#@ SIMD byte classification, movemask reduction,
+    and lane indexing ("Data.Talos.Simd.Vec16")
+  * Portable 64-bit borrow-free SWAR byte primitives ("Data.Talos.Simd.Swar")
+  * Bit-parallel structural primitives: 6-step shift-XOR @prefixXor#@,
+    branchless @escapeStep#@, inline SWAR @fastPopCnt64#@, and RBIT+CLZ
+    @writeBitIndexes#@ ("Data.Talos.Simd.BitLogic")
+  * Zero-CAF RFC 3629 UTF-8 state machine and UTF-8 codepoint writer
+    ("Data.Talos.Simd.Utf8")
+  * Low-level zero-allocation @ByteArray#@ slice comparison and copying
+    ("Data.Talos.Simd.Bytes")
+  * Exact IEEE-754 binary64 decimal parsing via Eisel-Lemire 128-bit arithmetic
+    ("Data.Talos.Simd.Number.EiselLemire")
+  * Exact shortest-representation IEEE-754 binary64 formatting via Ryu @d2s@
+    ("Data.Talos.Simd.Number.Ryu")
+  * Fast 2-digits-at-a-time decimal integer, @BoundedPrim@, and static @Addr#@
+    @Builder@ writers ("Data.Talos.Simd.Number.Decimal")
+
+  For benchmarks, missing GHC 10 SIMD primop notes, and GHCi usage
+  (@-f-simd@), see the full README on GitHub:
+  <https://github.com/boarders/talos-simd>.
+category:      Data, Performance, Parsing
+license:       0BSD
+license-file:  LICENSE
+author:        Callan McGill
+maintainer:    Callan McGill
+homepage:      https://github.com/boarders/talos-simd
+bug-reports:   https://github.com/boarders/talos-simd/issues
+tested-with:   GHC == 10.0.1
+build-type:    Simple
+extra-doc-files:
+  CHANGELOG.md
+  README.md
+  docs/benchmarks.png
+
+source-repository head
+  type:     git
+  location: https://github.com/boarders/talos-simd.git
+
+flag simd
+  description:
+    Enable native 128-bit pure-Haskell SIMD primops (GHC >= 10.0). Disable
+    (@-f-simd@) for GHCi bytecode execution, HLS on GHC 9.x, or SWAR-only builds.
+  default:     True
+  manual:      True
+
+common shared-options
+  default-language: GHC2021
+  ghc-options:
+    -Wall
+
+library
+  import:          shared-options
+  hs-source-dirs:  src
+  if flag(simd)
+    hs-source-dirs: backends/vec-simd
+    build-depends:
+      , base       >= 4.23 && < 5
+      , ghc-prim   >= 0.14 && < 0.15
+  else
+    hs-source-dirs: backends/vec-swar
+    build-depends:
+      , base       >= 4.18 && < 5
+      , ghc-prim   >= 0.10 && < 0.15
+  exposed-modules:
+    Data.Talos.Simd
+    Data.Talos.Simd.Buffer
+    Data.Talos.Simd.BitLogic
+    Data.Talos.Simd.Utf8
+    Data.Talos.Simd.Swar
+    Data.Talos.Simd.Vec16
+    Data.Talos.Simd.Bytes
+    Data.Talos.Simd.Number.EiselLemire
+    Data.Talos.Simd.Number.Ryu
+    Data.Talos.Simd.Number.Decimal
+  build-depends:
+    , bytestring >= 0.12 && < 0.13
+    , deepseq    >= 1.4  && < 1.6
+
+test-suite talos-simd-test
+  import:          shared-options
+  type:            exitcode-stdio-1.0
+  hs-source-dirs:  test
+  if flag(simd)
+    hs-source-dirs: test-backends/vec-simd
+  else
+    hs-source-dirs: test-backends/vec-swar
+  main-is:         Main.hs
+  other-modules:
+    Test.Oracle.BitLogic
+    Test.Oracle.Buffer
+    Test.Oracle.Bytes
+    Test.Oracle.Decimal
+    Test.Oracle.EiselLemire
+    Test.Oracle.Ryu
+    Test.Oracle.Swar
+    Test.Oracle.Utf8
+    Test.Oracle.Vec16
+  build-depends:
+    , base
+    , bytestring
+    , deepseq
+    , directory
+    , filepath
+    , ghc-prim
+    , hedgehog       >= 1.4
+    , talos-simd
+    , tasty          >= 1.4
+    , tasty-hedgehog >= 1.4
+    , tasty-hunit    >= 0.10
+
+test-suite talos-simd-readme-examples
+  import:          shared-options
+  type:            exitcode-stdio-1.0
+  hs-source-dirs:  test
+  if flag(simd)
+    hs-source-dirs: test-backends/vec-simd
+  else
+    hs-source-dirs: test-backends/vec-swar
+  main-is:         ReadmeExamples.hs
+  other-modules:
+    ReadmeVec16
+  build-depends:
+    , base
+    , bytestring
+    , directory
+    , ghc-prim
+    , talos-simd
+
+benchmark talos-simd-bench
+  import:          shared-options
+  type:            exitcode-stdio-1.0
+  hs-source-dirs:  bench
+  if flag(simd)
+    hs-source-dirs: bench-backends/vec-simd
+  else
+    hs-source-dirs: bench-backends/vec-swar
+  main-is:         Main.hs
+  other-modules:
+    Bench.Vec16
+  build-depends:
+    , base
+    , bytestring
+    , deepseq
+    , directory
+    , ghc-prim
+    , talos-simd
