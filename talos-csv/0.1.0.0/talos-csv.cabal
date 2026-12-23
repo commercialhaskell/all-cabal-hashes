@@ -1,0 +1,257 @@
+cabal-version: 3.4
+name:          talos-csv
+version:       0.1.0.0
+synopsis:      SIMD-accelerated RFC 4180 CSV/DSV parser, streaming folds, and encoder
+description:
+  An RFC 4180 CSV\/DSV parser, O(1) column-projection engine, composable
+  streaming fold library, and encoder built on @talos-simd@ (GHC 10 native
+  128-bit SIMD primops, with a portable SWAR fallback).
+
+  == QuickStart
+
+  @
+  {-# LANGUAGE DataKinds, DeriveGeneric, DerivingStrategies, DerivingVia, OverloadedStrings, TypeApplications #-}
+
+  import Data.Int (Int64)
+  import Data.Talos.Csv.Prelude
+  import Data.Text (Text)
+
+  data Trade = Trade
+    { ticker :: !(Col "symbol" Text)
+    , price  :: !Double
+    , qty    :: !Int64
+    , note   :: !(ColOpt "comment" Text)
+    } deriving stock (Show, Eq, Generic)
+      deriving (FromNamedRecord, ToNamedRecord) via (Generically Trade)
+
+  main :: IO ()
+  main = do
+    let csv = "id,symbol,exchange,price,qty,extra\\n1,AAPL,NASDAQ,189.5,100,ignored\\n2,NVDA,NYSE,132.25,250,ignored\\n"
+    print (decodeNamed \@Trade csv)
+    print (foldCsvNamedF \@Trade csv ((,) \<$\> lengthF \<*\> sumByF price))
+    print (encodeNamed [Trade (Col \"AAPL\") 189.5 100 (ColOpt (Just "fill, partial"))])
+  @
+
+  For benchmarks, column selection (@Col@, @ColOpt@, @ColAt@, @Cols@,
+  @RowQuery@), streaming folds (@Data.Talos.Csv.Fold@), effectful @DecoderT@,
+  error diagnostics, dirty-CSV partitioning, and SIMD backend flags
+  (@-f-simd@, @-f+c-simd@), see the full README on GitHub:
+  <https://github.com/boarders/talos-csv>.
+category:      CSV, Text, Parsing
+license:       0BSD
+license-file:  LICENSE
+author:        Callan McGill
+maintainer:    Callan McGill
+homepage:      https://github.com/boarders/talos-csv
+bug-reports:   https://github.com/boarders/talos-csv/issues
+tested-with:   GHC == 10.0.1 || == 9.14.1
+build-type:    Simple
+extra-doc-files:
+  CHANGELOG.md
+  README.md
+  docs/benchmarks.png
+  docs/benchmarks-c-simd.png
+
+source-repository head
+  type:     git
+  location: https://github.com/boarders/talos-csv.git
+
+flag simd
+  description:
+    Enable native 128-bit GHC SIMD primops (GHC >= 10.0). Disable (@-f-simd@)
+    for GHCi bytecode execution, GHC 9.x HLS, or SWAR-only builds.
+  default:     True
+  manual:      True
+
+flag c-simd
+  description:
+    Optional decode-only C intrinsics backend for structural scan and SIMD
+    UTF-8 instructions not yet exposed as GHC primops (ARM64 NEON
+    CMEQ\/ADDP\/TBL, x86_64 AVX2\/SSSE3 PCMPEQB\/PMOVMSKB\/PCLMULQDQ).
+    Encoding uses the default GHC SIMD backend. Disabled by default.
+  default:     False
+  manual:      True
+
+flag build-examples
+  description:
+    Build the standalone @talos-csv-examples@ demonstration executable.
+  default:     False
+  manual:      True
+
+common shared-options
+  default-language: GHC2021
+  ghc-options:
+    -Wall
+
+library
+  import:          shared-options
+  hs-source-dirs:  src
+  if flag(simd)
+    hs-source-dirs: backends/encode-simd
+  else
+    hs-source-dirs: backends/encode-swar
+  if flag(c-simd)
+    hs-source-dirs: backends/scan-c
+    c-sources:      cbits/talos_csv_simd.c
+    cc-options:     -O3 -Wall -Wextra
+  elif flag(simd)
+    hs-source-dirs: backends/scan-simd
+  else
+    hs-source-dirs: backends/scan-swar
+  exposed-modules:
+    Data.Talos.Csv
+    Data.Talos.Csv.Prelude
+    Data.Talos.Csv.Error
+    Data.Talos.Csv.Diagnostic
+    Data.Talos.Csv.Options
+    Data.Talos.Csv.OnDemand
+    Data.Talos.Csv.Decode
+    Data.Talos.Csv.Query
+    Data.Talos.Csv.Fold
+    Data.Talos.Csv.Stream
+    Data.Talos.Csv.Trans
+    Data.Talos.Csv.Encode
+    Data.Talos.Csv.Derive
+    Data.Talos.Csv.Internal.Buffer
+    Data.Talos.Csv.Internal.Scan
+    Data.Talos.Csv.Internal.Scan.BitLogic
+    Data.Talos.Csv.Internal.Scan.Simd
+    Data.Talos.Csv.Internal.Scan.Swar
+    Data.Talos.Csv.Internal.Field
+    Data.Talos.Csv.Internal.EiselLemire
+    Data.Talos.Csv.Internal.Number
+    Data.Talos.Csv.Internal.Ryu
+    Data.Talos.Csv.Internal.Encode
+    Data.Talos.Csv.Internal.Encode.Fast
+  if flag(simd)
+    build-depends:
+      , base             >= 4.23 && < 5
+      , ghc-prim         >= 0.14 && < 0.15
+      , template-haskell >= 2.25 && < 2.26
+  else
+    build-depends:
+      , base             >= 4.18 && < 5
+      , template-haskell >= 2.20 && < 2.26
+  build-depends:
+    , bytestring           >= 0.12 && < 0.13
+    , containers           >= 0.7  && < 0.9
+    , exceptions           >= 0.10 && < 0.11
+    , hashable             >= 1.4  && < 1.6
+    , scientific           >= 0.3  && < 0.4
+    , talos-simd           >= 0.1  && < 0.2
+    , text                 >= 2.1  && < 2.2
+    , time                 >= 1.12 && < 1.17
+    , transformers         >= 0.6  && < 0.7
+    , unordered-containers >= 0.2  && < 0.3
+    , vector               >= 0.13 && < 0.14
+
+test-suite talos-csv-test
+  import:          shared-options
+  type:            exitcode-stdio-1.0
+  hs-source-dirs:  test
+  main-is:         Main.hs
+  other-modules:
+    Test.Generators
+    Test.AcidSuite
+    Test.Haskell2010TH
+    Test.Oracle.ScanOracle
+    Test.Oracle.EncodeOracle
+    Test.Properties.Scan
+    Test.Properties.Oracle
+    Test.Properties.RoundTrip
+    Test.Properties.Differential
+    Test.Properties.QueryAndFold
+    Test.Properties.Streaming
+    Test.Properties.Hardening
+    Test.Properties.TransAndErrors
+    Test.Properties.GenericsAndTH
+    Test.Properties.RedTeam
+  build-depends:
+    , base
+    , bytestring           >= 0.12 && < 0.13
+    , cassava              >= 0.5  && < 0.6
+    , containers           >= 0.7  && < 0.9
+    , deepseq              >= 1.4  && < 1.6
+    , directory            >= 1.3  && < 1.4
+    , filepath             >= 1.4  && < 1.6
+    , hedgehog             >= 1.4  && < 1.8
+    , scientific           >= 0.3  && < 0.4
+    , talos-csv
+    , tasty                >= 1.4  && < 1.6
+    , tasty-hedgehog       >= 1.4  && < 1.5
+    , tasty-hunit          >= 0.10 && < 0.11
+    , text                 >= 2.1  && < 2.2
+    , time                 >= 1.12 && < 1.17
+    , transformers         >= 0.6  && < 0.7
+    , unordered-containers >= 0.2  && < 0.3
+    , vector               >= 0.13 && < 0.14
+
+test-suite talos-csv-readme-examples
+  import:          shared-options
+  type:            exitcode-stdio-1.0
+  hs-source-dirs:  test
+  main-is:         ReadmeExamples.hs
+  build-depends:
+    , base
+    , bytestring   >= 0.12 && < 0.13
+    , containers   >= 0.7  && < 0.9
+    , directory    >= 1.3  && < 1.4
+    , filepath     >= 1.4  && < 1.6
+    , talos-csv
+    , text         >= 2.1  && < 2.2
+    , transformers >= 0.6  && < 0.7
+    , vector       >= 0.13 && < 0.14
+
+test-suite talos-csv-doctest
+  import:          shared-options
+  type:            exitcode-stdio-1.0
+  hs-source-dirs:  test
+  main-is:         Doctest.hs
+  build-depends:
+    , base
+    , bytestring           >= 0.12 && < 0.13
+    , containers           >= 0.7  && < 0.9
+    , directory            >= 1.3  && < 1.4
+    , filepath             >= 1.4  && < 1.6
+    , process              >= 1.6  && < 1.7
+    , scientific           >= 0.3  && < 0.4
+    , talos-csv
+    , text                 >= 2.1  && < 2.2
+    , time                 >= 1.12 && < 1.17
+    , transformers         >= 0.6  && < 0.7
+    , unordered-containers >= 0.2  && < 0.3
+    , vector               >= 0.13 && < 0.14
+
+benchmark talos-csv-bench
+  import:          shared-options
+  type:            exitcode-stdio-1.0
+  hs-source-dirs:  bench
+  main-is:         Main.hs
+  build-depends:
+    , base
+    , bytestring >= 0.12 && < 0.13
+    , cassava    >= 0.5  && < 0.6
+    , deepseq    >= 1.4  && < 1.6
+    , directory  >= 1.3  && < 1.4
+    , talos-csv
+    , text       >= 2.1  && < 2.2
+    , vector     >= 0.13 && < 0.14
+
+executable talos-csv-examples
+  import:          shared-options
+  if flag(build-examples)
+    buildable:     True
+  else
+    buildable:     False
+  hs-source-dirs:  examples
+  main-is:         Main.hs
+  build-depends:
+    , base
+    , bytestring   >= 0.12 && < 0.13
+    , containers   >= 0.7  && < 0.9
+    , directory    >= 1.3  && < 1.4
+    , filepath     >= 1.4  && < 1.6
+    , talos-csv
+    , text         >= 2.1  && < 2.2
+    , transformers >= 0.6  && < 0.7
+    , vector       >= 0.13 && < 0.14
