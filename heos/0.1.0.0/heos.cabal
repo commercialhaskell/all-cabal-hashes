@@ -1,0 +1,157 @@
+cabal-version:      3.12
+name:               heos
+version:            0.1.0.0
+synopsis:           Control Denon and Marantz devices over the HEOS CLI protocol
+description:
+    A client for the HEOS CLI protocol, the network control protocol of
+    Denon and Marantz receivers, amplifiers and speakers.
+
+    * finds devices on the local network over SSDP;
+
+    * keeps one long-lived connection, with heartbeats and automatic
+      reconnect;
+
+    * every HEOS command is a typed Haskell value;
+
+    * device events (volume, playback, queue) keep a live view of the
+      device's state;
+
+    * a second connection speaks the receiver's own control protocol for
+      power.
+
+    Start with the module "Heos": it re-exports what an application needs.
+    The other modules are exposed for those who need the lower layers, and
+    may change between minor versions.
+
+    This is an unofficial library. HEOS, Denon and Marantz are trademarks of
+    their owners.
+
+license:            MIT
+license-file:       LICENSE
+author:             Cybervoid
+maintainer:         cybervoid@shenshin.nl
+copyright:          (c) 2026 Cybervoid
+category:           Network, Sound
+homepage:           https://github.com/cybervoid0/heosd/tree/main/heos
+bug-reports:        https://github.com/cybervoid0/heosd/issues
+build-type:         Simple
+tested-with:        GHC ==9.12.2
+extra-doc-files:    CHANGELOG.md
+                    README.md
+extra-source-files: test/fixtures/responses/*.json
+                    test/fixtures/streams/*.txt
+
+source-repository head
+    type:     git
+    location: https://github.com/cybervoid0/heosd.git
+    subdir:   heos
+
+common warnings
+    ghc-options:  -Wall
+                  -Wcompat
+                  -Wincomplete-record-updates
+                  -Wincomplete-uni-patterns
+                  -Wpartial-fields
+                  -Wredundant-constraints
+                  -Wmissing-home-modules
+
+common defaults
+    import:             warnings
+    default-language:   GHC2024
+    default-extensions: TypeFamilies
+                        DerivingStrategies
+                        -- using brackets for Text and ByteString's
+                        OverloadedStrings
+                        -- \case ->
+                        LambdaCase
+                        -- record.field
+                        OverloadedRecordDot
+                        -- allows using same field names in different records
+                        DuplicateRecordFields
+                        -- turns off laziness on records
+                        StrictData
+                        -- allows holes in signatures: func :: Int -> _
+                        PartialTypeSignatures
+                        -- (1; 3; 5) -> _
+                        OrPatterns
+    build-depends:      base ^>=4.21.0.0
+
+library
+    import:           defaults
+    hs-source-dirs:   src
+    exposed-modules:  Heos
+                      Heos.App
+                      Heos.Command.Avr
+                      Heos.Command.Heos
+                      Heos.Connection.Framing
+                      Heos.Connection.Avr
+                      Heos.Connection.Avr.Types
+                      Heos.Connection.Heos
+                      Heos.Connection.Heos.Types
+                      Heos.Envelope.Avr
+                      Heos.Envelope.Heos
+                      Heos.Error
+                      Heos.Device
+                      Heos.Device.Supervisor
+                      Heos.Device.State
+                      Heos.Device.Parameters
+                      Heos.Device.Types
+                      Heos.Discovery
+                      Heos.Json
+                      Heos.Logger
+                      Heos.Operations
+                      Heos.Time
+                      Heos.ToParam
+                      Heos.Types
+                      Heos.Types.System
+                      Heos.Types.Player
+                      Heos.Types.Browse
+                      Heos.Url
+    build-depends:    text        ^>=2.1
+                    , bytestring  ^>=0.12
+                    , network     ^>=3.2
+                    , stm         ^>=2.5
+                    , aeson       ^>=2.2 || ^>=2.3
+                    , async       ^>=2.2
+                    , retry       ^>=0.9
+                    , containers  ^>=0.7
+                    , exceptions  ^>=0.10
+                    , time        ^>=1.14
+                    , mtl         ^>=2.3
+                    , unliftio    ^>=0.2
+
+test-suite heos-test
+    import:           defaults
+    type:             exitcode-stdio-1.0
+    hs-source-dirs:   test
+    main-is:          Main.hs
+    other-modules:    Heos.UrlSpec
+                      Heos.EnvelopeSpec
+                      Heos.CommandSpec
+                      Heos.DiscoverySpec
+                      Heos.ConnectionSpec
+                      Heos.ReconnectSpec
+                      Heos.DeviceSpec
+                      Heos.PayloadSpec
+                      Heos.OperationsSpec
+                      Heos.AvrSpec
+                      Heos.LoggerSpec
+                      Heos.FramingSpec
+                      Heos.TimeSpec
+                      Heos.FakeDevice
+                      Heos.FakeAmp
+    build-tool-depends: hspec-discover:hspec-discover ^>=2.11
+    build-depends:    heos
+                    , text
+                    , bytestring
+                    , network
+                    , stm
+                    , async
+                    , retry
+                    , aeson
+                    , containers
+                    , mtl
+                    , hspec       ^>=2.11
+                    , QuickCheck  ^>=2.14 || ^>=2.15 || ^>=2.16 || ^>=2.17 || ^>=2.18
+                    , directory   ^>=1.3
+                    , filepath    ^>=1.5
