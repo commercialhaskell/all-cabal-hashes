@@ -1,0 +1,399 @@
+cabal-version:      3.0
+name:               hask-redis-mux
+version:            0.3.0.0
+synopsis:           A RESP2-first multiplexed Redis client library
+description:
+    hask-redis-mux provides a RESP2-first Redis client with TLS support, CRC16
+    hash slot computation, and a multiplexed Redis Cluster client with
+    connection pooling and automatic topology discovery. Its public RESP
+    parser and encoder support simple strings, errors, integers, bulk strings
+    (including null bulk strings), non-null arrays, and the RESP3-shaped map
+    and set aggregates. It does not provide general RESP3 session or scalar
+    type support.
+license:            MIT
+license-file:       LICENSE
+author:             Seth Speaks
+maintainer:         sspeaks610@gmail.com
+category:           Network
+build-type:         Simple
+extra-doc-files:    CHANGELOG.md
+                  , README.md
+extra-source-files: lib/crc16/crc16.c
+                  , data/cluster_slot_mapping.txt
+                  , data/redis-7.2.0-commands.json
+                  , data/redis-command-metadata.json
+homepage:           https://github.com/sspeaks/redis-client
+bug-reports:        https://github.com/sspeaks/redis-client/issues
+tested-with:        GHC == 9.8.4 || == 9.10.2
+
+source-repository head
+    type:     git
+    location: https://github.com/sspeaks/redis-client.git
+
+-- ---------------------------------------------------------------------------
+-- Common stanzas
+-- ---------------------------------------------------------------------------
+
+common defaults
+    default-language: GHC2021
+    ghc-options:      -Wall -O2
+    build-depends:    base >=4.19 && <4.23
+
+common test-defaults
+    import:           defaults
+    ghc-options:      -threaded -rtsopts
+    build-depends:    hspec >=2.11 && <2.12
+    hs-source-dirs:   test
+
+-- ---------------------------------------------------------------------------
+-- Libraries
+-- ---------------------------------------------------------------------------
+
+library
+    import:           defaults
+    -- The supported interface (ADR-0010). These modules follow the PVP.
+    -- Modules with Internal in their name are re-exported only by the
+    -- hask-redis-mux:internal sub-library below.
+    reexported-modules:
+        Database.Redis.Resp
+      , Database.Redis.FromResp
+      , Database.Redis.RedisError
+      , Database.Redis.Client
+      , Database.Redis.Crc16
+      , Database.Redis.Command
+      , Database.Redis.Cluster
+      , Database.Redis.Cluster.Client
+      , Database.Redis.Cluster.SlotMapping
+      , Database.Redis.Cluster.ConnectionPool
+      , Database.Redis.Connector
+      , Database.Redis.Standalone
+      , Database.Redis.Env
+      , Database.Redis
+    build-depends:    resp
+                    , client
+                    , crc16
+                    , redis-command-client
+                    , cluster
+                    , redis
+
+library resp
+    import:           defaults
+    hs-source-dirs:   lib/resp
+    exposed-modules:  Database.Redis.Resp
+    build-depends:    attoparsec >=0.14 && <0.15
+                    , bytestring >=0.12 && <0.13
+                    , containers >=0.6 && <0.9
+
+library client
+    import:           defaults
+    hs-source-dirs:   lib/client
+    exposed-modules:  Database.Redis.Client
+                    , Database.Redis.Client.ConnectionSetup
+    other-modules:    Database.Redis.Client.TLSConfig
+    build-depends:    async >=2.2 && <2.3
+                    , bytestring >=0.12 && <0.13
+                    , crypton-x509-system >=1.6 && <1.11
+                    , data-default-class >=0.1 && <0.3
+                    , dns >=4.2 && <4.3
+                    , iproute >=1.7 && <1.9
+                    , network >=3.2 && <3.3
+                    , tls >=2.1 && <2.8
+
+library crc16
+    import:           defaults
+    hs-source-dirs:   lib/crc16
+    exposed-modules:  Database.Redis.Crc16
+    c-sources:        lib/crc16/crc16.c
+    build-depends:    bytestring >=0.12 && <0.13
+
+library redis-command-client
+    import:           defaults
+    hs-source-dirs:   lib/redis-command-client
+    exposed-modules:  Database.Redis.Command
+                    , Database.Redis.Command.Internal
+                    , Database.Redis.FromResp
+                    , Database.Redis.RedisError
+    build-depends:    attoparsec >=0.14 && <0.15
+                    , bytestring >=0.12 && <0.13
+                    , client
+                    , mtl >=2.3 && <2.4
+                    , resp
+                    , text >=2.1 && <2.2
+
+-- Private: the implementation of the cluster, standalone and connector
+-- modules. Supported modules reach users through the main library; internal
+-- ones through hask-redis-mux:internal.
+library cluster
+    import:           defaults
+    hs-source-dirs:   lib/cluster
+    exposed-modules:  Database.Redis.Cluster
+                    , Database.Redis.Cluster.Client
+                    , Database.Redis.Cluster.Internal.ClientImplementation
+                    , Database.Redis.Cluster.Internal.CommandGrammar
+                    , Database.Redis.Cluster.SlotMapping
+                    , Database.Redis.Cluster.ConnectionPool
+                    , Database.Redis.Connector
+                    , Database.Redis.Internal.Connector
+                    , Database.Redis.Internal.MultiplexPool
+                    , Database.Redis.Internal.NodeConnection
+                    , Database.Redis.Internal.Multiplexer
+                    , Database.Redis.Cluster.Internal.Topology
+                    , Database.Redis.Standalone
+                    , Database.Redis.Env
+    other-modules:    Database.Redis.Cluster.Internal.CommandMetadata
+    build-depends:    attoparsec >=0.14 && <0.15
+                    , bytestring >=0.12 && <0.13
+                    , client
+                    , containers >=0.6 && <0.9
+                    , crc16
+                    , exceptions >=0.10 && <0.11
+                    , file-embed >=0.0.16 && <0.1
+                    , mtl >=2.3 && <2.4
+                    , redis-command-client
+                    , resp
+                    , stm >=2.5 && <2.6
+                    , time >=1.12 && <1.17
+                    , vector >=0.13 && <0.14
+
+library redis
+    import:           defaults
+    visibility:       public
+    hs-source-dirs:   lib/redis
+    exposed-modules:  Database.Redis
+    build-depends:    bytestring >=0.12 && <0.13
+                    , client
+                    , cluster
+                    , redis-command-client
+                    , resp
+
+benchmark ConnectionPoolBench
+    import:           defaults
+    type:             exitcode-stdio-1.0
+    hs-source-dirs:   bench
+    main-is:          ConnectionPoolBench.hs
+    other-modules:    ConnectionPoolBench.Ordering
+    ghc-options:      -threaded -rtsopts
+    build-depends:    async >=2.2 && <2.3
+                    , client
+                    , cluster
+                    , containers >=0.6 && <0.9
+
+benchmark SlotPoolBurstBench
+    import:           defaults
+    type:             exitcode-stdio-1.0
+    hs-source-dirs:   bench
+    main-is:          SlotPoolBurstBench.hs
+    ghc-options:      -threaded -rtsopts
+    build-depends:    async >=2.2 && <2.3
+                    , bytestring >=0.12 && <0.13
+                    , client
+                    , cluster
+                    , resp
+
+benchmark MultiplexerBackpressureBench
+    import:           defaults
+    type:             exitcode-stdio-1.0
+    hs-source-dirs:   bench
+    main-is:          MultiplexerBackpressureBench.hs
+    ghc-options:      -threaded -rtsopts
+    build-depends:    async >=2.2 && <2.3
+                    , bytestring >=0.12 && <0.13
+                    , client
+                    , cluster
+                    , resp
+                    , stm >=2.5 && <2.6
+
+benchmark GrammarProfile
+    import:           defaults
+    type:             exitcode-stdio-1.0
+    hs-source-dirs:   bench
+    main-is:          GrammarProfile.hs
+    ghc-options:      -threaded -rtsopts
+    build-depends:    bytestring >=0.12 && <0.13
+                    , cluster
+
+benchmark SmartProxyRoutingBench
+    import:           defaults
+    type:             exitcode-stdio-1.0
+    hs-source-dirs:   bench
+    main-is:          SmartProxyRoutingBench.hs
+    ghc-options:      -threaded -rtsopts
+    build-depends:    bytestring >=0.12 && <0.13
+                    , cluster
+
+-- ---------------------------------------------------------------------------
+-- Unstable internals (ADR-0010)
+-- ---------------------------------------------------------------------------
+
+-- No stability promise: these modules can change in any release. They exist
+-- for the redis-client app, its benchmark and the test suites.
+library internal
+    import:           defaults
+    visibility:       public
+    reexported-modules:
+        Database.Redis.Command.Internal
+      , Database.Redis.Internal.Multiplexer
+      , Database.Redis.Internal.MultiplexPool
+      , Database.Redis.Internal.NodeConnection
+      , Database.Redis.Internal.Connector
+      , Database.Redis.Cluster.Internal.ClientImplementation
+      , Database.Redis.Cluster.Internal.CommandGrammar
+      , Database.Redis.Cluster.Internal.Topology
+    build-depends:    cluster
+                    , redis-command-client
+
+-- ---------------------------------------------------------------------------
+-- Test suites
+-- ---------------------------------------------------------------------------
+
+test-suite RespSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          Spec.hs
+    build-depends:    attoparsec >=0.14 && <0.15
+                    , bytestring >=0.12 && <0.13
+                    , containers >=0.6 && <0.9
+                    , redis-command-client
+                    , resp
+
+test-suite TLSConfigSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          TLSConfigSpec.hs
+    other-modules:    Database.Redis.Client.TLSConfig
+    hs-source-dirs:   test
+                    , lib/client
+
+test-suite ConnectionSetupSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          ConnectionSetupSpec.hs
+    build-depends:    bytestring >=0.12 && <0.13
+                    , client
+                    , cluster
+                    , stm
+                    , time
+
+test-suite PublicApiSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          PublicApiSpec.hs
+    build-depends:    cluster
+                    , directory >=1.3 && <1.4
+                    , redis
+
+test-suite ClusterSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          ClusterSpec.hs
+    build-depends:    bytestring >=0.12 && <0.13
+                    , cluster
+                    , containers >=0.6 && <0.9
+                    , resp
+                    , time >=1.12 && <1.17
+                    , vector >=0.13 && <0.14
+
+test-suite ClusterCommandSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          ClusterCommandSpec.hs
+    other-modules:    ClusterFakeNode
+    build-depends:    bytestring >=0.12 && <0.13
+                    , client
+                    , cluster
+                    , containers >=0.6 && <0.9
+                    , mtl >=2.3 && <2.4
+                    , redis-command-client
+                    , resp
+                    , stm >=2.5 && <2.6
+                    , time >=1.12 && <1.17
+                    , vector >=0.13 && <0.14
+
+test-suite CommandGrammarSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          CommandGrammarSpec.hs
+    build-depends:    QuickCheck >=2.14 && <2.20
+                    , bytestring >=0.12 && <0.13
+                    , cluster
+                    , redis-command-client
+
+test-suite MultiplexerSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          MultiplexerSpec.hs
+    build-depends:    async >=2.2 && <2.3
+                    , bytestring >=0.12 && <0.13
+                    , client
+                    , cluster
+                    , redis-command-client
+                    , resp
+
+test-suite ConnectionPoolSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          ConnectionPoolSpec.hs
+    build-depends:    bytestring >=0.12 && <0.13
+                    , client
+                    , cluster
+                    , containers >=0.6 && <0.9
+
+test-suite ConnectionPoolBenchSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          ConnectionPoolBenchSpec.hs
+    other-modules:    ConnectionPoolBench.Ordering
+    hs-source-dirs:   test
+                    , bench
+    build-depends:    containers >=0.6 && <0.9
+
+test-suite StandaloneSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          StandaloneSpec.hs
+    build-depends:    bytestring >=0.12 && <0.13
+                    , client
+                    , cluster
+                    , mtl >=2.3 && <2.4
+                    , redis-command-client
+                    , resp
+
+test-suite FromRespSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          FromRespSpec.hs
+    build-depends:    bytestring >=0.12 && <0.13
+                    , redis-command-client
+                    , resp
+                    , text >=2.1 && <2.2
+
+test-suite MultiplexPoolSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          MultiplexPoolSpec.hs
+    build-depends:    bytestring >=0.12 && <0.13
+                    , client
+                    , cluster
+                    , resp
+
+test-suite NodeConnectionSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          NodeConnectionSpec.hs
+    build-depends:    bytestring >=0.12 && <0.13
+                    , client
+                    , cluster
+                    , resp
+
+test-suite EnvSpec
+    import:           test-defaults
+    type:             exitcode-stdio-1.0
+    main-is:          EnvSpec.hs
+    other-modules:    ClusterFakeNode
+    build-depends:    bytestring >=0.12 && <0.13
+                    , client
+                    , cluster
+                    , mtl >=2.3 && <2.4
+                    , redis-command-client
+                    , resp
+                    , time >=1.12 && <1.17
