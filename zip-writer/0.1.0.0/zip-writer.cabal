@@ -1,0 +1,133 @@
+cabal-version:      2.4
+name:               zip-writer
+version:            0.1.0.0
+synopsis:           Write ZIP archives as a single-pass stream without temporary files
+description:
+  A small Haskell library that does one thing: it writes ZIP archives as a
+  single-pass stream, without temporary files and without keeping the data in
+  memory. Files are stored uncompressed, and archives over 4 GB use ZIP64.
+
+  It depends on no streaming library, but is meant to work with any of them.
+  Reading archives is out of scope.
+
+homepage:           https://github.com/iustin/zip-writer
+bug-reports:        https://github.com/iustin/zip-writer/issues
+license:            BSD-3-Clause
+license-file:       LICENSE
+author:             Iustin Pop <iustin@k1024.org>
+maintainer:         Iustin Pop <iustin@k1024.org>
+copyright:          (c) 2026 Iustin Pop
+category:           Codec
+build-type:         Simple
+extra-doc-files:    README.md
+                    CHANGES.md
+
+tested-with:        GHC == 9.6
+                  , GHC == 9.8
+                  , GHC == 9.10
+                  , GHC == 9.12
+                  , GHC == 9.14
+
+source-repository head
+  type:             git
+  location:         https://github.com/iustin/zip-writer.git
+
+source-repository this
+  type:             git
+  location:         https://github.com/iustin/zip-writer.git
+  tag:              v0.1.0.0
+
+flag external-tests
+  description:      Test the zips with unzip, 7-Zip, bsdtar and Python, which have to be installed
+  manual:           True
+  default:          False
+
+common warnings
+  ghc-options:
+    -Wall
+    -Wcompat
+    -Widentities
+    -Wincomplete-record-updates
+    -Wincomplete-uni-patterns
+    -Wpartial-fields
+    -Wredundant-constraints
+
+library
+  import:           warnings
+  hs-source-dirs:   src
+  exposed-modules:  Codec.Archive.Zip.Writer
+                  , Codec.Archive.Zip.Writer.Internal
+  build-depends:    base >= 4.18 && < 5
+                  , bytestring >= 0.11 && < 0.13
+                  , digest >= 0.0.2.1 && < 0.1
+                  , text >= 2.0 && < 2.2
+                  , time >= 1.12 && < 1.17
+  default-language: Haskell2010
+
+test-suite zip-writer-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Main.hs
+  other-modules:    ReadBackTests
+                  , ReadmeExamples
+                  , ReadmeTests
+                  , RecordTests
+                  , WriterTests
+  build-depends:    base >= 4.18 && < 5
+                  , QuickCheck >= 2.14
+                  , bytestring >= 0.11
+                  , conduit >= 1.3.3
+                  , containers >= 0.6
+                  , directory >= 1.3
+                  , exceptions >= 0.10
+                  , pipes >= 4.3
+                  , pipes-bytestring >= 2.1
+                  , pipes-safe >= 2.3
+                  , resourcet >= 1.2
+                  , streaming >= 0.2
+                  , streaming-bytestring >= 0.2
+                  , tasty >= 1.4
+                  , tasty-hunit >= 0.10
+                  , tasty-quickcheck >= 0.10
+                  , text >= 2.0
+                  , time >= 1.12
+                  , transformers >= 0.5
+                  , zip >= 2.0
+                  , zip-writer
+  default-language: Haskell2010
+
+-- -T makes the numbers about memory available.
+test-suite zip-writer-memory
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Memory.hs
+  ghc-options:      "-with-rtsopts=-T"
+  build-depends:    base >= 4.18 && < 5
+                  , bytestring >= 0.11
+                  , text >= 2.0
+                  , time >= 1.12
+                  , zip-writer
+  default-language: Haskell2010
+
+test-suite zip-writer-external
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          External.hs
+  ghc-options:      -threaded "-with-rtsopts=-N"
+  default-language: Haskell2010
+  if flag(external-tests)
+    build-depends:  base >= 4.18 && < 5
+                  , bytestring >= 0.11
+                  , directory >= 1.3
+                  , filepath >= 1.4
+                  , process >= 1.6
+                  , tasty >= 1.4
+                  , tasty-hunit >= 0.10
+                  , text >= 2.0
+                  , time >= 1.12
+                  , zip-writer
+  else
+    buildable:      False
