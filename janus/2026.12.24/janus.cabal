@@ -1,0 +1,202 @@
+cabal-version: 3.0
+name: janus
+version: 2026.12.24
+synopsis: A Wayland login manager
+description:
+  A login manager for Wayland sessions driven by greetd and cage.
+
+license: EUPL-1.2
+license-file: LICENCE
+author: Marc Jakobi
+maintainer: Marc Jakobi <marc@jakobi.dev>
+homepage: https://river-rhine.mrcjkb.dev
+bug-reports: https://tangled.org/mrcjkb.tngl.sh/river-rhine/issues
+category: System
+tested-with: ghc ==9.10.3
+x-release-policy: calver
+build-type: Simple
+extra-doc-files:
+  CHANGELOG.md
+  README.md
+
+flag no-build-tool-depends
+  default: False
+  manual: True
+  description:
+    Ignore the build-tool-depends stanza, and trust user-provided tools on the
+    PATH. Intended for use in a nix devShell.
+
+common common
+  default-language: GHC2021
+  ghc-options:
+    -Weverything
+    -Wno-all-missed-specialisations
+    -Wno-missed-specialisations
+    -Wno-missing-export-lists
+    -Wno-missing-import-lists
+    -Wno-missing-kind-signatures
+    -Wno-missing-role-annotations
+    -Wno-prepositive-qualified-module
+    -Wno-missing-safe-haskell-mode
+    -Wno-unsafe
+
+  default-extensions:
+    ApplicativeDo
+    BlockArguments
+    ConstraintKinds
+    DataKinds
+    DefaultSignatures
+    DeriveAnyClass
+    DeriveGeneric
+    DerivingStrategies
+    DerivingVia
+    ExplicitNamespaces
+    FlexibleContexts
+    FlexibleInstances
+    GeneralisedNewtypeDeriving
+    ImportQualifiedPost
+    InstanceSigs
+    LambdaCase
+    MultiParamTypeClasses
+    NamedFieldPuns
+    NoImplicitPrelude
+    NumericUnderscores
+    OverloadedLabels
+    OverloadedRecordDot
+    OverloadedStrings
+    RecordWildCards
+    RecursiveDo
+    ScopedTypeVariables
+    TupleSections
+    TypeApplications
+    TypeFamilies
+    TypeOperators
+    ViewPatterns
+
+library
+  import: common
+  hs-source-dirs: src
+  exposed-modules:
+    Janus
+    Janus.Account
+    Janus.Account.Internal
+    Janus.Account.User
+    Janus.Config
+    Janus.Config.Position
+    Janus.Greetd
+    Janus.Greetd.Codec
+    Janus.Greetd.Error
+    Janus.Greetd.Internal
+    Janus.Greetd.Interpreter
+    Janus.Greetd.Request
+    Janus.Greetd.Response
+    Janus.Input.Event
+    Janus.Input.Field
+    Janus.Input.FieldStore
+    Janus.Input.Key
+    Janus.Input.Key.Modifier
+    Janus.Input.Keybinding
+    Janus.Runtime.Dispatch
+    Janus.Runtime.Execute
+    Janus.Runtime.Log
+    Janus.Runtime.Network
+    Janus.Runtime.StartError
+    Janus.Session
+    Janus.Session.Kind
+    Janus.State
+    Janus.State.Persistence
+    Janus.State.Selection
+    Janus.UI
+    Janus.UI.Layout
+
+  c-sources: cbits/keysym.c
+  include-dirs: cbits
+  build-depends:
+    aeson >=2.2 && <2.3,
+    base >=4.16 && <5,
+    binary >=0.8 && <0.9,
+    bytestring >=0.11 && <0.13,
+    cairo >=0.13 && <0.14,
+    casing >=0.1.4 && <0.2,
+    colour >=2.3 && <2.4,
+    composition-extra >=2.1 && <2.2,
+    data-default >=0.8 && <0.9,
+    dhall >=1.42 && <1.43,
+    effectful >=2.6 && <2.7,
+    effectful-wayland >=0.3 && <0.4,
+    extra >=1.8 && <1.9,
+    filepath >=1.5 && <1.6,
+    monad-time-effectful >=1.0 && <1.1,
+    network-effectful >=0.2 && <0.3,
+    otel-effectful >=1.0 && <1.1,
+    pango >=0.13 && <0.14,
+    rhine >=1.5 && <1.9,
+    shellwords >=0.1 && <0.2,
+    text >=2.0 && <2.2,
+    time >=1.12 && <1.15,
+    unix >=2.7 && <2.9,
+
+  pkgconfig-depends: xkbcommon
+
+executable janus
+  import: common
+  hs-source-dirs: app
+  main-is: Main.hs
+  other-modules: Paths_janus
+  autogen-modules: Paths_janus
+  ghc-options: -threaded
+  build-depends:
+    base >=4.16 && <5,
+    data-default >=0.8 && <0.9,
+    effectful >=2.6 && <2.7,
+    effectful-wayland >=0.3 && <0.4,
+    janus,
+    monad-time-effectful >=1.0 && <1.1,
+    network-effectful >=0.2 && <0.3,
+    optparse-applicative >=0.17 && <0.20,
+    otel-effectful >=1.0 && <1.1,
+    text >=2.0 && <2.2,
+
+test-suite janus-test
+  import: common
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is: Main.hs
+  other-modules:
+    ConfigSpec
+    FieldSpec
+    GreetdSpec
+    LayoutSpec
+    NetworkSpec
+    SelectionSpec
+    SessionSpec
+    StateSpec
+    UserSpec
+
+  if !flag(no-build-tool-depends)
+    build-tool-depends:
+      tasty-discover:tasty-discover
+  build-depends:
+    base >=4.16 && <5,
+    bytestring >=0.11 && <0.13,
+    data-default >=0.8 && <0.9,
+    effectful >=2.6 && <2.7,
+    janus,
+    otel-effectful >=1.0 && <1.1,
+    tasty >=1.5 && <1.6,
+    tasty-hunit >=0.10 && <0.11,
+    tasty-quickcheck >=0.11 && <0.12,
+    temporary >=1.3 && <1.4,
+    text >=2.0 && <2.2,
+    time >=1.12 && <1.15,
+
+source-repository head
+  type: git
+  location: https://tangled.org/mrcjkb.tngl.sh/river-rhine
+  subdir: projects/janus
+
+source-repository this
+  type: git
+  location: https://tangled.org/mrcjkb.tngl.sh/river-rhine
+  subdir: projects/janus
+  tag: janus-2026.12.24
