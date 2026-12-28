@@ -1,0 +1,79 @@
+cabal-version:      3.0
+name:               adbc
+version:            0.1.0.0
+synopsis:           Haskell bindings to the Apache Arrow ADBC 1.0/1.1 C API.
+
+description:
+    Standalone, dependency-light Haskell bindings to Apache Arrow Database
+    Connectivity (ADBC). Dynamically loads any ADBC-compliant driver shared
+    library (BigQuery, PostgreSQL, Snowflake, SQLite, DuckDB, Flight SQL, etc.)
+    and exposes exception-safe handles and raw Arrow C Data / Stream Interface
+    pointers for zero-copy integration with Arrow-compatible libraries.
+
+license:            MIT
+license-file:       LICENSE
+author:             Michael Chavinda
+maintainer:         mschavinda@gmail.com
+copyright:          (c) 2026 Michael Chavinda
+homepage:           https://github.com/DataHaskell/adbc-hs
+bug-reports:        https://github.com/DataHaskell/adbc-hs/issues
+category:           Database
+tested-with:        GHC ==9.6.7 || ==9.8.4 || ==9.10.3 || ==9.12.2
+extra-source-files: cbits/arrow-adbc/adbc.h
+                    cbits/adbc_shim.c
+                    tests/mock_driver.c
+extra-doc-files:    README.md
+                    CHANGELOG.md
+                    CONTRIBUTING.md
+                    NOTICE
+
+source-repository head
+    type:     git
+    location: https://github.com/DataHaskell/adbc-hs.git
+
+common warnings
+    ghc-options:
+        -Wall
+        -Wincomplete-patterns
+        -Wincomplete-uni-patterns
+        -Wunused-imports
+        -Wunused-local-binds
+        -Wunused-packages
+
+library
+    import:             warnings
+    hs-source-dirs:     src
+    include-dirs:       cbits
+    c-sources:          cbits/adbc_shim.c
+    if os(linux)
+        extra-libraries: dl
+    exposed-modules:    Database.ADBC
+                        Database.ADBC.Driver
+                        Database.ADBC.DriverResolve
+                        Database.ADBC.FFI
+    build-depends:      base >= 4.16 && < 5,
+                        bytestring >= 0.11 && < 0.14,
+                        directory >= 1.3 && < 2,
+                        filepath >= 1.4 && < 2,
+                        text >= 1.2 && < 3
+    default-language:   Haskell2010
+
+test-suite adbc-tests
+    import:             warnings
+    type:               exitcode-stdio-1.0
+    main-is:            Main.hs
+    other-modules:      Test.ADBC.DriverManager
+                        Test.ADBC.SQLite
+                        Test.ADBC.Validation
+                        Test.ADBC.VersionCompat
+    hs-source-dirs:     tests
+    ghc-options:        -threaded -rtsopts "-with-rtsopts=-N"
+    build-depends:      adbc,
+                        base >= 4.16 && < 5,
+                        bytestring >= 0.11 && < 0.14,
+                        directory >= 1.3 && < 2,
+                        filepath >= 1.4 && < 2,
+                        HUnit >= 1.6 && < 1.8,
+                        process >= 1.6 && < 2,
+                        text >= 1.2 && < 3
+    default-language:   Haskell2010
