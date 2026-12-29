@@ -1,0 +1,201 @@
+cabal-version:      3.4
+name:               postillon
+
+-- PVP summary:     +-+------- breaking API changes
+--                  | | +----- non-breaking API additions
+--                  | | | +--- code changes with no API change
+version:            0.2.0.0
+synopsis:           Data flow over ZeroMQ (Data.Flow)
+description:
+    General-purpose data flow between processes, built on ZeroMQ.
+    The playground executables are small experiments and benchmarks, built only
+    with the @playground@ flag.
+license:            MIT
+license-file:       LICENSE
+author:             Fred Mitchell
+maintainer:         eltoro@atomlogik.de
+category:           Data, Network
+homepage:           https://github.com/flajann2/postillon
+bug-reports:        https://github.com/flajann2/postillon/issues
+build-type:         Simple
+
+extra-doc-files:
+    CHANGELOG.org
+    README.org
+    docs/images/postillon.webp
+
+source-repository head
+    type:     git
+    location: https://github.com/flajann2/postillon.git
+
+-- Off, so that installing the package does not install the experiments.
+-- cabal.project turns it on for work in the repository.
+flag playground
+    description: Build the playground programs
+    default:     False
+    manual:      True
+
+-- What GHC2024 adds to GHC2021, spelled out so that GHC before 9.10 can build it
+common extensions
+    default-language:   GHC2021
+    default-extensions: DataKinds
+                        DerivingStrategies
+                        DisambiguateRecordFields
+                        ExplicitNamespaces
+                        GADTs
+                        LambdaCase
+                        MonoLocalBinds
+                        RoleAnnotations
+
+common ghc-options
+    ghc-options: -Wall -Widentities
+
+common rts-options
+    ghc-options: -rtsopts -threaded "-with-rtsopts=-N"
+
+common base
+    build-depends: base >=4.17 && <4.23
+                 , serialise >=0.2.6 && <0.3
+
+-- Shared settings for the playground executables
+common playground
+    import:         extensions
+    import:         ghc-options
+    import:         rts-options
+    import:         base
+    if !flag(playground)
+        buildable: False
+    build-depends: bytestring >=0.11 && <0.13
+                 , zeromq4-haskell >=0.8 && <0.9
+
+library
+    import:         extensions
+    import:         ghc-options
+    import:         base
+    exposed-modules: Data.Flow.Zio
+                     Data.Flow.Zio.Common
+                     Data.Flow.Zio.Dealer
+                     Data.Flow.Zio.PubSub
+                     Data.Flow.Zio.PushPull
+                     Data.Flow.Zio.Router
+                     Data.Flow.Zio.Socket
+    hs-source-dirs:  lib
+    build-depends:   bytestring >=0.11 && <0.13
+                   , containers >=0.6 && <0.9
+                   , text >=2.0 && <2.2
+                   , ulid >=0.3.3 && <0.4
+                   , wide-word >=0.1.5 && <0.2
+                   , zeromq4-haskell >=0.8 && <0.9
+
+-- Playground: Data.Flow.Zio dealer/router ------------------------------
+
+executable zio-router
+    import:         playground
+    hs-source-dirs: playground
+    main-is:        ZRouter.hs
+    other-modules:  SimDatum
+    build-depends:  postillon
+
+executable zio-dealer
+    import:         playground
+    hs-source-dirs: playground
+    main-is:        ZDealer.hs
+    other-modules:  SimDatum
+    build-depends:  postillon
+
+-- Playground: Data.Flow.Zio pub/sub and push/pull ----------------------
+
+executable zio-pub
+    import:         playground
+    hs-source-dirs: playground
+    main-is:        ZPub.hs
+    other-modules:  SimDatum
+    build-depends:  postillon
+
+executable zio-sub
+    import:         playground
+    hs-source-dirs: playground
+    main-is:        ZSub.hs
+    other-modules:  SimDatum
+    build-depends:  postillon
+
+executable zio-push
+    import:         playground
+    hs-source-dirs: playground
+    main-is:        ZPush.hs
+    other-modules:  SimDatum
+    build-depends:  postillon
+
+executable zio-pull
+    import:         playground
+    hs-source-dirs: playground
+    main-is:        ZPull.hs
+    other-modules:  SimDatum
+    build-depends:  postillon
+
+-- Playground: raw ZeroMQ experiments -----------------------------------
+
+executable zmq-router
+    import:         playground
+    hs-source-dirs: playground/zmq
+    main-is:        RawRouter.hs
+    build-depends:  containers >=0.6 && <0.9
+
+executable zmq-dealer
+    import:         playground
+    hs-source-dirs: playground/zmq
+    main-is:        RawDealer.hs
+
+executable zmq-pair-server
+    import:         playground
+    hs-source-dirs: playground/zmq
+    main-is:        PairServer.hs
+
+executable zmq-pair-client
+    import:         playground
+    hs-source-dirs: playground/zmq
+    main-is:        PairClient.hs
+
+executable zmq-prompt
+    import:         playground
+    hs-source-dirs: playground/zmq
+    main-is:        Prompt.hs
+
+executable zmq-display
+    import:         playground
+    hs-source-dirs: playground/zmq
+    main-is:        Display.hs
+
+-- Playground: ZeroMQ performance tests ---------------------------------
+
+executable zmq-local-lat
+    import:         playground
+    hs-source-dirs: playground/zmq/perf
+    main-is:        local_lat.hs
+
+executable zmq-remote-lat
+    import:         playground
+    hs-source-dirs: playground/zmq/perf
+    main-is:        remote_lat.hs
+
+executable zmq-local-thr
+    import:         playground
+    hs-source-dirs: playground/zmq/perf
+    main-is:        local_thr.hs
+
+executable zmq-remote-thr
+    import:         playground
+    hs-source-dirs: playground/zmq/perf
+    main-is:        remote_thr.hs
+
+test-suite postillon-test
+    import:         extensions
+    import:         ghc-options
+    import:         rts-options
+    import:         base
+    type:           exitcode-stdio-1.0
+    hs-source-dirs: test
+    main-is:        Main.hs
+    build-depends:  bytestring >=0.11 && <0.13
+                  , postillon
+                  , zeromq4-haskell >=0.8 && <0.9
