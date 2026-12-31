@@ -1,0 +1,190 @@
+cabal-version: 3.0
+name: hledger-ukcgt
+version: 0.8.1.1
+synopsis: UK Capital Gains Tax and Self Assessment calculator for hledger journals
+description:
+  Calculate UK Capital Gains Tax (CGT) and HMRC Self Assessment figures
+  (@SA108@, @SA100 TR3@, and @SA106@ Foreign) across multi-asset investment
+  portfolios from a [hledger](https://hledger.org) (or other Plain Text
+  Accounting) journal:
+
+  * Exact rational share matching and pooling under @TCGA 1992@: same-day
+    matching (@s.105@), 30-day "Bed & Breakfast" matching (@s.106A@),
+    Section 104 pooling (@s.104@), stock splits and consolidations, corporate
+    spin-offs and demergers (@s.127@, @s.129@–@s.130@), Annual Exempt Amounts,
+    and the @2024\/25@ 30 October 2024 Autumn Budget rate-period split.
+  * Offshore reporting fund Excess Reported Income (ERI, @SI 2009\/3001@)
+    Section 104 cost-basis uplifts and distribution income.
+  * Opt-in @--income@ summaries for UK and foreign dividends, interest, and
+    foreign withholding tax mapped to HMRC 3-letter @SA106@ country codes.
+  * Works with @hledger@ journals (including @hledger@ 2.0 lot cost basis),
+    @ledger-cli@ \/ @goledger@ @.ledger@ files, and @beancount@ journals piped
+    via @beancount2ledger -f hledger | hledger-ukcgt -f -@.
+  * Exports or streams (@--exec@) trade histories to external UK CGT
+    calculators (@cgt-calc@, @cgtcalc@, @LateGenXer\/finance@, and
+    @cgtcalculator.com@) for independent cross-checking.
+
+  __Library API stability__: @hledger-ukcgt@ is primarily a command-line
+  application. Its @Hledger.Ukcgt.*@ modules are exposed for testing and
+  inspection, and only the CLI interface is covered by the package's
+  [PVP](https://pvp.haskell.org/) versioning contract.
+
+license: GPL-3.0-or-later
+license-file: LICENSE
+author: Daniel Woffinden
+maintainer: Daniel Woffinden <daw@hey.com>
+homepage: https://github.com/dwoffinden/hledger-ukcgt
+bug-reports: https://github.com/dwoffinden/hledger-ukcgt/issues
+category: Finance, Console
+build-type: Simple
+tested-with:
+  ghc ==9.10.3
+  ghc ==9.12.4
+  ghc ==9.8.4
+
+extra-doc-files:
+  CHANGELOG.md
+  README.md
+
+extra-source-files:
+  examples/freetrade/*.csv
+  examples/freetrade/*.journal
+  examples/freetrade/*.rules
+  examples/freetrade/README.md
+  examples/mssb/*.csv
+  examples/mssb/*.journal
+  examples/mssb/*.rules
+  examples/mssb/README.md
+  examples/trading212/*.csv
+  examples/trading212/*.journal
+  examples/trading212/*.rules
+  examples/trading212/README.md
+  examples/vanguard/*.journal
+  examples/vanguard/README.md
+  test/fixtures/*.journal
+  test/golden/*.golden
+
+source-repository head
+  type: git
+  location: https://github.com/dwoffinden/hledger-ukcgt.git
+
+flag fifo
+  description:
+    Stream cgt-calc --prices-file over a POSIX named pipe (FIFO) instead of a
+    temporary file (ignored on Windows).
+
+  default: True
+  manual: True
+
+common shared
+  default-language: Haskell2010
+  ghc-options:
+    -Wall
+    -Werror=missing-fields
+    -Werror=incomplete-record-updates
+    -Werror=partial-fields
+
+  default-extensions:
+    DuplicateRecordFields
+    FlexibleContexts
+    NamedFieldPuns
+    NoFieldSelectors
+    OverloadedRecordDot
+    OverloadedStrings
+    StrictData
+
+library
+  import: shared
+  exposed-modules:
+    Hledger.Ukcgt
+    Hledger.Ukcgt.Calc
+    Hledger.Ukcgt.Calc.Types
+    Hledger.Ukcgt.Cli
+    Hledger.Ukcgt.Currency
+    Hledger.Ukcgt.Eri
+    Hledger.Ukcgt.Export
+    Hledger.Ukcgt.Extract
+    Hledger.Ukcgt.Income
+    Hledger.Ukcgt.Report.Text
+    Hledger.Ukcgt.TaxYear
+    Hledger.Ukcgt.Types
+
+  other-modules:
+    Hledger.Ukcgt.Printf
+    Paths_hledger_ukcgt
+
+  autogen-modules:
+    Paths_hledger_ukcgt
+
+  hs-source-dirs: src
+  build-depends:
+    ansi-terminal >=1.0 && <1.2,
+    base >=4.19 && <4.23,
+    containers >=0.6.0.1 && <0.9,
+    country >=0.2 && <0.3,
+    Decimal >=0.5 && <0.6,
+    directory >=1.3.8 && <1.4,
+    filepath >=1.4 && <1.6,
+    hledger-lib >=1.41 && <2.1,
+    optparse-applicative >=0.18 && <0.20,
+    prettyprinter >=1.7 && <1.8,
+    process >=1.6 && <1.7,
+    template-haskell >=2.21 && <2.25,
+    temporary >=1.3 && <1.4,
+    text >=2.0 && <2.2,
+    time >=1.12 && <1.17,
+    transformers >=0.6 && <0.7,
+
+  if flag(fifo) && !os(windows)
+    build-depends: unix >=2.8 && <2.9
+    cpp-options: -DUSE_FIFO
+
+executable hledger-ukcgt
+  import: shared
+  main-is: Main.hs
+  hs-source-dirs: app
+  ghc-options: -threaded
+  build-depends:
+    base >=4.19 && <4.23,
+    hledger-ukcgt,
+
+test-suite hledger-ukcgt-test
+  import: shared
+  type: exitcode-stdio-1.0
+  main-is: TestMain.hs
+  other-modules:
+    Test.Calc
+    Test.Eri
+    Test.Export
+    Test.Extract
+    Test.Helpers
+    Test.Income
+    Test.ReportText
+    Test.SpinOff
+
+  hs-source-dirs: test
+  build-depends:
+    base >=4.19 && <4.23,
+    bytestring >=0.11 && <0.13,
+    containers >=0.6.0.1 && <0.9,
+    country >=0.2 && <0.3,
+    filepath >=1.4 && <1.6,
+    hledger-lib >=1.41 && <2.1,
+    hledger-ukcgt,
+    optparse-applicative >=0.18 && <0.20,
+    tasty >=1.5 && <1.6,
+    tasty-golden >=2.3 && <2.4,
+    tasty-hunit >=0.10 && <0.11,
+    temporary >=1.3 && <1.4,
+    text >=2.0 && <2.2,
+    time >=1.12 && <1.17,
+    transformers >=0.6 && <0.7,
+
+  ghc-options:
+    -threaded
+    -main-is
+    TestMain
+
+  if flag(fifo) && !os(windows)
+    build-depends: process >=1.6 && <1.7
+    cpp-options: -DUSE_FIFO
